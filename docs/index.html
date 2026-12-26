@@ -58,7 +58,7 @@ header::before{
 .eyebrow b{color:var(--fg);font-weight:500}
 h1{font-size:clamp(40px,7.2vw,82px);font-weight:600;letter-spacing:-.035em;line-height:1.04;margin:22px 0 0}
 h1 .dim{color:var(--muted2)}
-.lede{font-size:clamp(16px,1.6vw,20px);line-height:1.55;color:var(--muted);max-width:660px;margin:26px auto 0;letter-spacing:-.01em}
+.lede{font-size:clamp(16px,1.6vw,20px);line-height:1.6;color:var(--muted);max-width:720px;margin:26px auto 0;letter-spacing:-.01em;text-wrap:pretty}
 .lede strong{color:var(--fg);font-weight:500}
 .cta{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-top:38px}
 .pill{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 26px;border-radius:980px;font-size:15px;font-weight:500;transition:all .22s ease}
@@ -69,10 +69,10 @@ h1 .dim{color:var(--muted2)}
 .pill .ar{font-size:13px;opacity:.8}
 
 /* ── 产品图 ── */
-.hero-shot{margin:64px auto 0;position:relative}
-.hero-shot img{width:100%;border-radius:18px;border:1px solid rgba(255,255,255,.13);
+.hero-shot{margin:64px auto 0;position:relative;display:flex;justify-content:center}
+.hero-shot img{width:100%;max-width:920px;border-radius:18px;border:1px solid rgba(255,255,255,.13);
   box-shadow:0 70px 140px -50px rgba(0,0,0,.95),0 0 0 1px rgba(255,255,255,.04) inset}
-.cap{font-size:12px;color:var(--muted2);margin-top:18px;letter-spacing:.01em}
+.cap{font-size:12px;color:#8a8a8f;margin-top:18px;letter-spacing:.01em}
 
 /* ── 规格条 ── */
 .specstrip{display:grid;grid-template-columns:repeat(4,1fr);
