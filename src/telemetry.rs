@@ -1,59 +1,24 @@
-//! 可关闭的匿名使用统计
-//!
-//! 默认**关闭**，且必须同时满足三个条件才会发一条：设置里勾选启用、
-//! 填了接收端地址、有匿名标识。上报内容只有事件名、版本、CPU 架构和
-//! 三个计数（替换条数/菜单块数/对话框块数），不含路径、工程名、机器名。
-//!
-//! 传输用系统自带的 WinHTTP，不引第三方 crate，也不走 IE 代理设置。
-
+//! 只在 GUI 成功汉化后按用户选择发送计数，不生成或发送持久标识。
 use crate::config::Config;
+const AGENT: &str = concat!("Keil5Toolbox/", env!("CARGO_PKG_VERSION"));
 
-const AGENT: &str = "Keil5Toolbox/2.2";
-
-pub fn enabled() -> bool {
-    let c = Config::load();
-    c.telemetry_enabled && !c.telemetry_endpoint.is_empty()
+fn body(hits: usize, menus: usize, dialogs: usize) -> String {
+    format!(
+        "{{\"event\":\"apply\",\"app\":\"keil5-toolbox\",\"version\":\"{}\",\"arch\":\"{}\",\"hits\":{},\"menus\":{},\"dialogs\":{}}}",
+        crate::VERSION, std::env::consts::ARCH, hits, menus, dialogs
+    )
 }
 
-/// 上报一条事件；不阻塞调用方，失败静默。
-pub fn send(event: &str, hits: u32, menus: u32, dialogs: u32) {
-    let mut cfg = Config::load();
-    if !cfg.telemetry_enabled || cfg.telemetry_endpoint.is_empty() {
+pub fn send(cfg: &Config, hits: usize, menus: usize, dialogs: usize) {
+    if !cfg.telemetry_enabled || !valid_endpoint(&cfg.telemetry_endpoint) {
         return;
     }
-    if cfg.telemetry_client.is_empty() {
-        cfg.telemetry_client = Config::new_client_id();
-        let _ = cfg.save();
-    }
-    let body = format!(
-        "{{\"event\":\"{}\",\"app\":\"keil5-toolbox\",\"version\":\"{}\",\"arch\":\"{}\",\"client\":\"{}\",\"hits\":{},\"menus\":{},\"dialogs\":{}}}",
-        escape(event),
-        crate::VERSION,
-        std::env::consts::ARCH,
-        escape(&cfg.telemetry_client),
-        hits,
-        menus,
-        dialogs
-    );
     let endpoint = cfg.telemetry_endpoint.clone();
-    std::thread::spawn(move || {
-        let _ = post_json(&endpoint, &body);
-    });
-}
-
-fn escape(s: &str) -> String {
-    let mut o = String::with_capacity(s.len());
-    for c in s.chars() {
-        match c {
-            '"' => o.push_str("\\\""),
-            '\\' => o.push_str("\\\\"),
-            '\n' => o.push_str("\\n"),
-            '\r' => o.push_str("\\r"),
-            c if (c as u32) < 0x20 => o.push_str(" "),
-            c => o.push(c),
-        }
-    }
-    o
+    let _ = std::thread::Builder::new()
+        .name("usage-counts".into())
+        .spawn(move || {
+            let _ = post_json(&endpoint, &body(hits, menus, dialogs));
+        });
 }
 
 #[cfg(windows)]
@@ -91,12 +56,20 @@ fn post_json(url: &str, body: &str) -> Option<()> {
             context: usize,
         ) -> i32;
         fn WinHttpReceiveResponse(request: Handle, reserved: *mut c_void) -> i32;
+        fn WinHttpSetOption(h: Handle, option: u32, value: *const u32, size: u32) -> i32;
+        fn WinHttpSetTimeouts(
+            h: Handle,
+            resolve: i32,
+            connect: i32,
+            send: i32,
+            receive: i32,
+        ) -> i32;
         fn WinHttpCloseHandle(h: Handle) -> i32;
     }
 
     const SECURE: u32 = 0x0080_0000;
 
-    let (host, port, path, secure) = split_url(url)?;
+    let (host, port, path) = split_url(url)?;
     let wide = |s: &str| -> Vec<u16> {
         let mut v: Vec<u16> = s.encode_utf16().collect();
         v.push(0);
@@ -113,12 +86,13 @@ fn post_json(url: &str, body: &str) -> Option<()> {
         if session.is_null() {
             return None;
         }
+        WinHttpSetTimeouts(session, 3000, 3000, 3000, 3000);
         let conn = WinHttpConnect(session, whost.as_ptr(), port, 0);
         if conn.is_null() {
             WinHttpCloseHandle(session);
             return None;
         }
-        let flags = if secure { SECURE } else { 0 };
+        let flags = SECURE;
         let req = WinHttpOpenRequest(
             conn,
             verb.as_ptr(),
@@ -134,6 +108,14 @@ fn post_json(url: &str, body: &str) -> Option<()> {
             return None;
         }
 
+        // WINHTTP_OPTION_DISABLE_FEATURE = 63, WINHTTP_DISABLE_REDIRECTS = 2.
+        // 用户只授权发送到设置中的地址。
+        if WinHttpSetOption(req, 63, &2, 4) == 0 {
+            WinHttpCloseHandle(req);
+            WinHttpCloseHandle(conn);
+            WinHttpCloseHandle(session);
+            return None;
+        }
         let headers = wide("Content-Type: application/json\r\n");
         let ok = WinHttpSendRequest(
             req,
@@ -155,33 +137,63 @@ fn post_json(url: &str, body: &str) -> Option<()> {
     }
 }
 
-#[cfg(windows)]
-fn split_url(url: &str) -> Option<(String, u16, String, bool)> {
-    let (secure, rest) = if let Some(r) = url.strip_prefix("https://") {
-        (true, r)
-    } else if let Some(r) = url.strip_prefix("http://") {
-        (false, r)
-    } else {
-        return None;
-    };
-    let (hostport, path) = match rest.find('/') {
-        Some(i) => (&rest[..i], &rest[i..]),
-        None => (rest, "/"),
-    };
-    let (host, port) = match hostport.rfind(':') {
-        Some(i) => (
-            &hostport[..i],
-            hostport[i + 1..].parse::<u16>().unwrap_or(if secure { 443 } else { 80 }),
-        ),
-        None => (hostport, if secure { 443 } else { 80 }),
-    };
-    if host.is_empty() {
-        return None;
-    }
-    Some((host.to_string(), port, path.to_string(), secure))
+pub fn valid_endpoint(url: &str) -> bool {
+    split_url(url).is_some()
 }
 
-#[cfg(not(windows))]
-fn post_json(_url: &str, _body: &str) -> Option<()> {
-    None
+fn split_url(url: &str) -> Option<(String, u16, String)> {
+    if url.contains(['\\', '#']) || url.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return None;
+    }
+    let rest = url.strip_prefix("https://")?;
+    let (authority, path) = match rest.find('/') {
+        Some(i) => rest.split_at(i),
+        None => (rest, "/"),
+    };
+    let (host, port) = match authority.split_once(':') {
+        Some((host, p)) if p.bytes().all(|c| c.is_ascii_digit()) => (host, p.parse::<u16>().ok()?),
+        _ => (authority, 443),
+    };
+    if port == 0
+        || host.split('.').any(|part| {
+            part.is_empty()
+                || part.starts_with('-')
+                || part.ends_with('-')
+                || !part.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
+        })
+    {
+        return None;
+    }
+    Some((host.into(), port, path.into()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn explicit_https_only() {
+        for url in [
+            "",
+            "http://example.org",
+            "https://x:0/",
+            "https://x:bad/a",
+            "https://a@b/",
+            "https://x/#bad",
+            "https://x/\r\n",
+        ] {
+            assert!(!valid_endpoint(url));
+        }
+        assert!(valid_endpoint("https://counts.example.org:8443/v1"));
+    }
+    #[test]
+    fn anonymous_event_fields() {
+        let msg = crate::mcp::parse_json(&body(1, 2, 3)).unwrap();
+        let crate::mcp::J::Obj(pairs) = msg else {
+            panic!()
+        };
+        assert_eq!(
+            pairs.into_iter().map(|(k, _)| k).collect::<Vec<_>>(),
+            ["event", "app", "version", "arch", "hits", "menus", "dialogs"]
+        );
+    }
 }

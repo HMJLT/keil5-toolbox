@@ -1,0 +1,124 @@
+[简体中文](README.md) · **English**
+
+# Keil5 Toolbox
+
+Keil5 Toolbox is a Windows utility for engineers working with Keil µVision 5. It can translate the IDE’s menus, context menus and dialogs into Simplified Chinese. It also provides a Model Context Protocol (MCP) server for inspecting, building and debugging `.uvprojx` projects. **You can use the server with the original English IDE.**
+
+[Download Keil5Toolbox.exe](https://github.com/HMJLT/keil5-toolbox/releases/download/v2.2.1/Keil5Toolbox.exe) · [SHA-256 checksum](https://github.com/HMJLT/keil5-toolbox/releases/download/v2.2.1/Keil5Toolbox.exe.sha256) · [v2.2.1 release notes](https://github.com/HMJLT/keil5-toolbox/releases/tag/v2.2.1)
+
+<img src="docs/screenshot.png" width="560" alt="Keil5 Toolbox in Chinese, with the selected µVision executable, localization and restore buttons, DPI compatibility and local MCP controls">
+
+## Try localization on a copy
+
+The reference build is µVision 5.43. Some controls rely on Windows ANSI code page 936 (GBK). Other locales and IDE versions can produce garbled text or leave labels in English. Editing a signed executable can invalidate its signature. Keep an independent copy of the original and check your installation policy before changing a managed workstation.
+
+Download both files into the same directory. Open PowerShell there and compare the digest before running Toolbox.
+
+```powershell
+$actual = (Get-FileHash .\Keil5Toolbox.exe -Algorithm SHA256).Hash
+$expected = ((Get-Content .\Keil5Toolbox.exe.sha256 -Raw).Trim() -split '\s+')[0]
+if ($actual -ne $expected) { throw 'Checksum mismatch' }
+```
+
+Set `$source` to your installed executable. These commands create a fresh test directory, copy the file and preview the translation plan. The copy is for byte-level tests and may lack DLLs needed to launch the IDE.
+
+```powershell
+$source = 'C:\Keil_v5\UV4\UV4.exe'
+$trial = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ([guid]::NewGuid().ToString()))
+$uv4 = Join-Path $trial.FullName 'UV4.exe'
+Copy-Item -LiteralPath $source -Destination $uv4
+$before = (Get-FileHash $uv4).Hash
+.\Keil5Toolbox.exe apply --target $uv4 --dry-run | Out-Host
+```
+
+Review the counts, then run the round trip. The first write creates `UV4.exe.keilcn-bak` and `UV4.exe.keilcn-bak.sha256` beside the copy. Keep them together.
+
+```powershell
+.\Keil5Toolbox.exe apply --target $uv4 --no-registry | Out-Host
+if ($LASTEXITCODE -ne 0) { throw 'Apply failed' }
+.\Keil5Toolbox.exe verify --target $uv4 | Out-Host
+if ($LASTEXITCODE -ne 0) { throw 'Verification failed. Inspect the report and keep both backup files.' }
+.\Keil5Toolbox.exe revert --target $uv4 --no-registry | Out-Host
+if ($LASTEXITCODE -ne 0 -or (Get-FileHash $uv4).Hash -ne $before) { throw 'Restore failed' }
+```
+
+`--no-registry` is valid only for `apply` and `revert`. It skips the current user’s µVision menu cache. Normally, Toolbox renames existing cache keys on apply and attempts to restore them on revert. A newly created key can prevent restoration of the old layout.
+
+### Use the installed IDE
+
+1. Close µVision and launch Toolbox. Check the path and use **更换文件** (Change file) if needed.
+2. Choose **开始汉化** (Apply Chinese). Reopen µVision and check the menus and project dialogs you use.
+3. To roll back, close µVision and choose **还原英文原版** (Restore original). Restore before upgrading µVision.
+
+If a checksum fails or the program has changed since backup, keep the current file and both backup files. Recover the matching version from a known-good copy or installer. Avoid `--force` during recovery. It can replace the original backup with the current executable. DPI compatibility is a separate per-user setting and must be switched off separately.
+
+## Connect an MCP client
+
+**Use stdio for a single client.** The client launches Toolbox and exchanges one JSON-RPC message per line. The GUI and HTTP listener can stay closed. Adjust all three paths in this example.
+
+```json
+{
+  "mcpServers": {
+    "keil": {
+      "command": "C:\\Tools\\Keil5Toolbox.exe",
+      "args": ["mcp"],
+      "env": {
+        "KEIL_UV4": "C:\\Keil_v5\\UV4\\UV4.exe",
+        "KEIL_PROJECT": "C:\\Firmware\\MDK-ARM\\app.uvprojx"
+      }
+    }
+  }
+}
+```
+
+Start with `keil_doctor` and `keil_project` to check the IDE path, project and target names. An explicit `project` argument overrides `KEIL_PROJECT`. Install the compiler, device packs and probe drivers required by your project.
+
+**For a local HTTP client**, use **启动服务** (Start service) in the GUI or run the following command.
+
+```powershell
+.\Keil5Toolbox.exe mcp --http --port 8787
+```
+
+Send JSON-RPC requests to `POST http://127.0.0.1:8787/mcp` with `Content-Type: application/json` and a content length. The server returns JSON responses and accepts notifications with HTTP 202. It has no SSE transport. `GET /` shows service status.
+
+### All 20 tools
+
+| Task | Tools |
+| --- | --- |
+| Locate the toolchain and inspect projects | `keil_doctor`, `keil_discover`, `keil_project`, `keil_inventory` |
+| Inspect resource use and dependencies | `keil_memory`, `keil_modules`, `keil_map` |
+| Build and clean | `keil_build`, `keil_rebuild`, `keil_clean` |
+| Review compiler and linker output | `keil_errors`, `keil_explain`, `keil_last_log`, `keil_audit` |
+| Read, search and edit sources | `keil_sread`, `keil_ssearch`, `keil_sedit` |
+| Launch µVision and operate a target | `keil_open`, `keil_debug`, `keil_flash` |
+
+**Grant access only to trusted clients.** Tools run with your Windows permissions. `KEIL_PROJECT` sets a default path and imposes no filesystem boundary. The HTTP listener binds to loopback and has no client authentication. Other local processes can call it. Stop it when idle and avoid forwarding the port.
+
+Source edits save a copy under `.keil-mcp-backups` beside the source file. Builds can run project hooks, cleaning removes intermediates, and debug scripts can affect connected hardware. Require approval in your client before invoking these tools.
+
+`keil_flash` requires the JSON boolean `"confirm": true`. The client supplies this argument. Toolbox does not prompt a human again. Verify the project, target and attached board **before** authorizing the call. Success requires a zero exit code and programming followed by verification in the current run’s log.
+
+## Settings and privacy
+
+In **设置** (Settings), choose whether to start Toolbox at login, minimize to the tray or start the HTTP service automatically. These options default to off. Use **保存设置** (Save settings) to apply changes.
+
+Configuration lookup starts with an absolute `KEIL5_TOOLBOX_CONFIG` path, then checks `%LOCALAPPDATA%\Keil5Toolbox\config.json` and finally `%ProgramData%\Keil5Toolbox\config.json`.
+
+Telemetry is on by default and can be switched off at any time. Nothing is sent until an HTTPS endpoint is supplied; a successful GUI translation then posts the event name, app name, version, architecture and counts of matches, menus and dialogs. The payload contains no persistent identifier, project path or source text.
+
+## Build and test
+
+Use stable Rust with the Windows MSVC toolchain, Visual Studio C++ Build Tools and a Windows SDK. The project has no external Rust dependencies.
+
+```powershell
+cargo build --release --offline --locked
+cargo test --offline --locked
+```
+
+The build produces `target\release\keil5-toolbox.exe`. To repeat the optional round-trip test on a local original, set `KEIL_TEST_ORIGINAL` to its full path and run `cargo test --release --offline --locked local_uv4_round_trip -- --ignored`. The test works on a temporary copy.
+
+On one 12,765,464-byte µVision 5.43 sample, Toolbox matched 3,094 strings and parsed 40 of 40 menus, 241 of 246 dialogs and 259 of 259 string tables. Verification passed, a second application produced identical bytes, and the restored SHA-256 matched the original. These checks cover file contents. They do not establish GUI rendering on other systems or operation on a physical target.
+
+## License
+
+[MIT](LICENSE). The MCP implementation builds on [dsh-keil-mcp](https://github.com/ZMC1011/dsh-keil-mcp). Keil MDK and associated vendor binaries are installed separately.

@@ -5,7 +5,6 @@
 //! "字典读不到"——这是最容易踩的编码坑。这里按 BOM → UTF-8 → UTF-16 → GBK(936)
 //! 的顺序探测，GBK 走 Windows 自带的 `MultiByteToWideChar`，不需要第三方 crate。
 
-use std::ffi::c_void;
 use std::io;
 use std::path::Path;
 
@@ -21,16 +20,6 @@ extern "system" {
         len: i32,
         out: *mut u16,
         out_len: i32,
-    ) -> i32;
-    fn WideCharToMultiByte(
-        cp: u32,
-        flags: u32,
-        s: *const u16,
-        len: i32,
-        out: *mut u8,
-        out_len: i32,
-        def: *const c_void,
-        used: *mut i32,
     ) -> i32;
 }
 
@@ -130,43 +119,61 @@ pub fn read_text(path: &Path) -> io::Result<String> {
     Ok(decode(&bytes))
 }
 
-/// 把 String 转成 GBK 字节（仅用于给老工具写 ANSI 文件，目前未被调用）
-#[allow(dead_code)]
-pub fn to_gbk(s: &str) -> Option<Vec<u8>> {
-    let units: Vec<u16> = s.encode_utf16().collect();
-    let n = unsafe {
-        WideCharToMultiByte(
-            CP_GBK,
-            0,
-            units.as_ptr(),
-            units.len() as i32,
-            std::ptr::null_mut(),
-            0,
-            std::ptr::null(),
-            std::ptr::null_mut(),
-        )
-    };
-    if n <= 0 {
-        return None;
+/// 写源文件时必须无损。带 BOM 的文件一旦解码失败就拒绝，不能猜测另一种编码。
+#[derive(Clone, Copy)]
+pub(crate) enum SourceEncoding {
+    Utf8,
+    Utf8Bom,
+    Utf16Le,
+    Utf16Be,
+    Gbk,
+}
+
+impl SourceEncoding {
+    pub(crate) fn read(bytes: &[u8]) -> Option<(Self, String)> {
+        let (enc, text) = if let Some(body) = bytes.strip_prefix(b"\xef\xbb\xbf") {
+            (Self::Utf8Bom, std::str::from_utf8(body).ok()?.to_owned())
+        } else if bytes.starts_with(b"\xff\xfe") {
+            (Self::Utf16Le, from_utf16le(bytes)?)
+        } else if bytes.starts_with(b"\xfe\xff") {
+            (Self::Utf16Be, from_utf16be(bytes)?)
+        } else if let Ok(text) = std::str::from_utf8(bytes) {
+            (Self::Utf8, text.to_owned())
+        } else {
+            (Self::Gbk, from_gbk(bytes)?)
+        };
+        if text.contains('\0') || enc.encode(&text)? != bytes {
+            return None;
+        }
+        Some((enc, text))
     }
-    let mut buf = vec![0u8; n as usize];
-    let got = unsafe {
-        WideCharToMultiByte(
-            CP_GBK,
-            0,
-            units.as_ptr(),
-            units.len() as i32,
-            buf.as_mut_ptr(),
-            n,
-            std::ptr::null(),
-            std::ptr::null_mut(),
-        )
-    };
-    if got <= 0 {
-        return None;
+
+    pub(crate) fn encode(self, text: &str) -> Option<Vec<u8>> {
+        let bytes = match self {
+            Self::Utf8 => text.as_bytes().to_vec(),
+            Self::Utf8Bom => [b"\xef\xbb\xbf", text.as_bytes()].concat(),
+            Self::Utf16Le | Self::Utf16Be => std::iter::once(0xfeff)
+                .chain(text.encode_utf16())
+                .flat_map(|c| {
+                    if matches!(self, Self::Utf16Le) {
+                        c.to_le_bytes()
+                    } else {
+                        c.to_be_bytes()
+                    }
+                })
+                .collect(),
+            Self::Gbk if text.is_empty() => Vec::new(),
+            Self::Gbk => {
+                // CP936 的 best-fit 可能悄悄替换字符，必须逐字回读。
+                let bytes = crate::gbk::to_gbk(text)?;
+                if from_gbk(&bytes)? != text {
+                    return None;
+                }
+                bytes
+            }
+        };
+        Some(bytes)
     }
-    buf.truncate(got as usize);
-    Some(buf)
 }
 
 #[cfg(test)]

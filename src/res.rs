@@ -90,19 +90,6 @@ impl<'a> Cur<'a> {
         self.p = next;
         Some((s, Some((start, units))))
     }
-    /// WORD length-prefixed UTF-16 (classic MENU templates)
-    /// returns (text, units, text_offset)
-    fn wstr(&mut self) -> Option<(String, usize, usize)> {
-        let len = crate::pe::rd_u16(self.d, self.p)? as usize;
-        let start = self.p + 2;
-        let bytes = len.checked_mul(2)?;
-        if start.checked_add(bytes)? > self.d.len() {
-            return None;
-        }
-        let s = decode_utf16(&self.d[start..start + bytes]);
-        self.p = start + bytes;
-        Some((s, len, start))
-    }
     /// NUL-terminated string only
     fn z(&mut self) -> Option<(String, usize, usize)> {
         let (s, units, next) = read_utf16z(self.d, self.p, 4096)?;
@@ -117,13 +104,14 @@ pub fn collect(pe: &Pe, raw_scan: bool) -> (Vec<UiStr>, Stats) {
 
     for leaf in pe.leaves() {
         match leaf.typ {
-            RT_MENU => {
-                // µVision ships MFC-style menu templates whose item layout does not
-                // match plain MENU/MENUEX in every block, so a structured parse can
-                // both drop items and mis-locate offsets. Sweep the block instead:
-                // every caption is a NUL-terminated run of printable UI characters.
-                st.menu_ok += 1;
-                out.append(&mut scan_menu(pe, &leaf));
+            RT_MENU => match parse_menu(pe, &leaf) {
+                Some(mut v) => {
+                    st.menu_ok += 1;
+                    out.append(&mut v);
+                }
+                // A printable command ID can look like part of a caption.
+                // Even a raw scan cannot safely distinguish the fields.
+                None => st.menu_bad += 1,
             },
             RT_DIALOG => match parse_dialog(pe, &leaf) {
                 Some(mut v) => {
@@ -138,7 +126,10 @@ pub fn collect(pe: &Pe, raw_scan: bool) -> (Vec<UiStr>, Stats) {
                             .iter()
                             .map(|b| format!("{:02X} ", b))
                             .collect();
-                        eprintln!("DLG-BAD name={} size={} off={:#x} | {}", leaf.name, leaf.size, leaf.off, hex);
+                        eprintln!(
+                            "DLG-BAD name={} size={} off={:#x} | {}",
+                            leaf.name, leaf.size, leaf.off, hex
+                        );
                     }
                     // A block that does not parse as a standard template may hold a
                     // program-specific structure (µVision keeps menu definitions in
@@ -175,112 +166,73 @@ fn parse_menu(pe: &Pe, leaf: &Leaf) -> Option<Vec<UiStr>> {
     if end > d.len() {
         return None;
     }
-    let ver = crate::pe::rd_u16(d, leaf.off)?;
-    let hdr = crate::pe::rd_u16(d, leaf.off + 2)? as usize;
-    let body = leaf.off + if hdr >= 4 { hdr } else { 4 };
-
-    let mut cur = Cur::new(&d[..end], body);
+    let mut cur = Cur::new(&d[..end], leaf.off);
+    let version = cur.u16()?;
+    let offset = cur.u16()? as usize;
+    match version {
+        0 if offset % 2 == 0 => {}
+        1 if offset >= 4 && offset % 4 == 0 => {}
+        _ => return None,
+    }
+    // Both formats count from the end of the first two WORDs. For MENUEX
+    // this also skips the DWORD help ID in the header.
+    cur.skip(offset)?;
     let mut res = Vec::new();
     let block = format!("MENU {}", leaf.name);
-
-    let ok = if ver == 0 {
-        menu_classic(&mut cur, &block, 0, &mut res)
-    } else {
-        menu_ex(&mut cur, &block, 0, &mut res)
-    };
-    if ok && !res.is_empty() {
-        Some(res)
-    } else {
-        None
+    menu_items(&mut cur, leaf.off, version == 1, &block, 0, &mut res)?;
+    let tail = &d[cur.p..end];
+    if tail.len() > 3 || tail.iter().any(|&b| b != 0) {
+        return None;
     }
+    Some(res)
 }
 
-fn push_menu_str(res: &mut Vec<UiStr>, block: &str, next: usize, text: String, units: usize) {
-    if text.trim().is_empty() || units == 0 {
-        return;
-    }
-    res.push(UiStr {
-        off: next - (units + 1) * 2,
-        units,
-        enc: Enc::ZeroTerm,
-        text,
-        block: block.to_string(),
-        kind: "menu",
-    });
-}
-
-/// classic MENU items carry a WORD length prefix instead of a NUL terminator.
-fn push_menu_wstr(res: &mut Vec<UiStr>, block: &str, text_off: usize, text: String, units: usize) {
-    if text.trim().is_empty() || units == 0 {
-        return;
-    }
-    res.push(UiStr {
-        off: text_off,
-        units,
-        enc: Enc::LenPrefixed { prefix_off: text_off - 2 },
-        text,
-        block: block.to_string(),
-        kind: "menu",
-    });
-}
-
-fn menu_classic(cur: &mut Cur, block: &str, depth: usize, res: &mut Vec<UiStr>) -> bool {
-    if depth > 8 {
-        return false;
+fn menu_items(
+    cur: &mut Cur,
+    base: usize,
+    extended: bool,
+    block: &str,
+    depth: usize,
+    out: &mut Vec<UiStr>,
+) -> Option<()> {
+    if depth > 32 {
+        return None;
     }
     loop {
-        let flags = match cur.u16() {
-            Some(v) => v,
-            None => return false,
-        };
-        if flags == 0 {
-            return true;
-        }
-        if flags & 0x10 != 0 {
-            // popup: no menu id, the caption follows immediately
-            let (text, units, at) = match cur.wstr() {
-                Some(v) => v,
-                None => return false,
-            };
-            push_menu_wstr(res, block, at, text, units);
-            if !menu_classic(cur, block, depth + 1, res) {
-                return false;
-            }
+        let (popup, last) = if extended {
+            cur.align_n(1, base)?;
+            cur.skip(12)?; // type, state, command ID
+            let info = cur.u16()?;
+            (info & 1 != 0, info & 0x80 != 0)
         } else {
-            if cur.u16().is_none() {
-                return false;
+            let flags = cur.u16()?;
+            let popup = flags & 0x10 != 0;
+            if !popup {
+                cur.u16()?; // command ID, including separators
             }
-            let (text, units, at) = match cur.wstr() {
-                Some(v) => v,
-                None => return false,
-            };
-            push_menu_wstr(res, block, at, text, units);
-        }
-    }
-}
-
-fn menu_ex(cur: &mut Cur, block: &str, depth: usize, res: &mut Vec<UiStr>) -> bool {
-    if depth > 8 {
-        return false;
-    }
-    loop {
-        let ty = match cur.u32() {
-            Some(v) => v,
-            None => return false,
+            (popup, flags & 0x80 != 0)
         };
-        if ty == 0 {
-            return true;
+        let off = cur.p;
+        let (text, units, _) = cur.z()?;
+        if !text.trim().is_empty() {
+            out.push(UiStr {
+                off,
+                units,
+                enc: Enc::ZeroTerm,
+                text,
+                block: block.to_string(),
+                kind: "menu",
+            });
         }
-        if cur.u32().is_none() || cur.u32().is_none() || cur.u16().is_none() {
-            return false;
+        if popup {
+            if extended {
+                cur.align_n(1, base)?;
+                cur.u32()?; // popup help ID precedes its children
+            }
+            menu_items(cur, base, extended, block, depth + 1, out)?;
         }
-        let (text, units, next) = match cur.z() {
-            Some(v) => v,
-            None => return false,
-        };
-        push_menu_str(res, block, next, text, units);
-        if ty & 0x01 != 0 && !menu_ex(cur, block, depth + 1, res) {
-            return false;
+        if last {
+            return Some(());
         }
     }
 }
@@ -579,70 +531,21 @@ pub fn scan_file(pe: &Pe, want: &dyn Fn(&str) -> bool) -> Vec<UiStr> {
 /// UTF-16 characters that sits right after a NUL (or at the block start) becomes a
 /// candidate. Numeric fields can never match this pattern for long, and each run is
 /// written back inside its own unit window, so the block layout is untouched.
-/// Sweep a menu resource for NUL-terminated captions.
-/// Menu templates interleave flag/id words with the captions, so the generic
-/// `scan_block` (which only accepts strings that start right after a NUL) misses
-/// most items. Here every position is a candidate, and a run is accepted only
-/// when it is made of printable UI characters and ends with NUL.
-fn scan_menu(pe: &Pe, leaf: &Leaf) -> Vec<UiStr> {
-    let d = &pe.data;
-    let end = match leaf.off.checked_add(leaf.size) {
-        Some(e) if e <= d.len() => e,
-        _ => return Vec::new(),
-    };
-    let block = format!("MENU {}", leaf.name);
-    let mut res = Vec::new();
-    let mut p = leaf.off;
-    while p + 6 <= end {
-        let start = p;
-        let mut units: Vec<u16> = Vec::new();
-        let mut q = p;
-        loop {
-            if q + 1 >= end {
-                units.clear();
-                break;
-            }
-            let u = u16::from_le_bytes([d[q], d[q + 1]]);
-            if u == 0 {
-                break;
-            }
-            let ok = (0x20..0x7f).contains(&u) || (0xa0..0x100).contains(&u) || u == b'\t' as u16;
-            if !ok || units.len() > 240 {
-                units.clear();
-                break;
-            }
-            units.push(u);
-            q += 2;
-        }
-        if units.is_empty() {
-            p += 2;
-            continue;
-        }
-        if units.len() >= 3 {
-            let text = String::from_utf16_lossy(&units);
-            if text.trim().len() >= 3 {
-                res.push(UiStr {
-                    off: start,
-                    units: units.len(),
-                    enc: Enc::ZeroTerm,
-                    text,
-                    block: block.clone(),
-                    kind: "menu",
-                });
-            }
-        }
-        p = q + 2;
-    }
-    res
-}
-
 fn scan_block(pe: &Pe, leaf: &Leaf, kind: &'static str) -> Vec<UiStr> {
     let d = &pe.data;
     let end = match leaf.off.checked_add(leaf.size) {
         Some(e) if e <= d.len() => e,
         _ => return Vec::new(),
     };
-    let block = format!("{} {}", if kind == "dialog-scan" { "DIALOG" } else { "MENU" }, leaf.name);
+    let block = format!(
+        "{} {}",
+        if kind == "dialog-scan" {
+            "DIALOG"
+        } else {
+            "MENU"
+        },
+        leaf.name
+    );
     let mut res = Vec::new();
     let mut p = leaf.off;
     while p + 1 < end {
@@ -686,12 +589,76 @@ fn scan_block(pe: &Pe, leaf: &Leaf, kind: &'static str) -> Vec<UiStr> {
                 });
             }
         }
-        // skip past the terminator we stopped on
-        if p + 1 < end && u16::from_le_bytes([d[p], d[p + 1]]) == 0 {
-            p += 2;
-        } else {
-            p += 2;
-        }
+        // Skip the terminator or the word that broke the run.
+        p += 2;
     }
     res
+}
+
+#[cfg(test)]
+mod menu_tests {
+    use super::*;
+
+    fn parse(words: &[u16]) -> Option<Vec<UiStr>> {
+        let data: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+        let leaf = Leaf {
+            typ: RT_MENU,
+            name: "123".into(),
+            lang: 0x409,
+            off: 0,
+            size: data.len(),
+        };
+        let pe = Pe {
+            data,
+            sections: vec![],
+            rsrc_off: 0,
+            rsrc_end: leaf.size,
+            machine: 0,
+            timestamp: 0,
+            is_64: false,
+        };
+        parse_menu(&pe, &leaf)
+    }
+
+    #[test]
+    fn classic_keeps_printable_ids_out_of_captions_and_handles_submenus() {
+        let menu = parse(&[
+            0, 2, 0x1234, // header and extra WORD
+            0x10, 70, 0, // popup F
+            0, 65, 79, 75, 0, // ordinary command, ID 'A', caption OK
+            0x80, 0, 0, // last child, a separator
+            0x80, 66, 0x4e2d, 0x6587, 0, // last sibling, ID 'B'
+        ])
+        .unwrap();
+        let labels: Vec<_> = menu.iter().map(|s| (s.off, s.text.as_str())).collect();
+        assert_eq!(labels, [(8, "F"), (16, "OK"), (32, "中文")]);
+    }
+
+    #[test]
+    fn extended_reads_popup_flag_after_id_and_aligns_help_id() {
+        let menu = parse(&[
+            1, 4, 0, 0, 0, 0, 0, 0, 42, 0, 0x81, 70, 0, 0, // popup and alignment
+            12, 0, // help ID
+            0, 0, 0, 0, 65, 0, 0x80, 79, 75, 0,
+        ])
+        .unwrap();
+        assert_eq!(menu.len(), 2);
+        assert_eq!(menu[0].text, "F");
+        assert_eq!(menu[1].text, "OK");
+        assert_eq!(menu[1].off, 46);
+    }
+
+    #[test]
+    fn incomplete_or_unknown_templates_do_not_yield_partial_edits() {
+        for words in [
+            &[0, 0, 0, 1, 70, 0][..],    // no final item
+            &[0, 0, 0x80, 1, 70],        // no terminator
+            &[0, 0, 0x90, 70, 0],        // no submenu
+            &[0, 0, 0x80, 1, 70, 0, 40], // trailing metadata
+            &[2, 0, 0x80, 1, 70, 0],     // unknown version
+            &[1, 0, 0, 0],               // missing MENUEX header
+        ] {
+            assert!(parse(words).is_none(), "{words:?}");
+        }
+    }
 }

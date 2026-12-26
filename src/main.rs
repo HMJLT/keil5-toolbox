@@ -29,7 +29,7 @@ mod ui;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const VERSION: &str = "v2.2.0";
+const VERSION: &str = concat!("v", env!("CARGO_PKG_VERSION"));
 const DEFAULT_TARGET: &str = r"C:\Keil_v5\UV4\UV4.exe";
 const EMBEDDED_DICT: &str = include_str!("../dict/keil_mdk.tsv");
 
@@ -163,6 +163,7 @@ struct Args {
     no_menu: bool,
     only_str: bool,
     skip_file: Option<PathBuf>,
+    no_registry: bool,
     state_off: bool,
     state_on: bool,
 }
@@ -179,16 +180,16 @@ fn prog() -> String {
 }
 
 fn usage() -> String {
-    USAGE.replace("keil-cn", &prog())
+    USAGE.replace("keil-cn", &prog()).replace("{version}", VERSION)
 }
 
-const USAGE: &str = r#"Keil5 Toolbox 2.1  ·  by humu
+const USAGE: &str = r#"Keil5 Toolbox {version}  ·  by humu
 可撤销的 Windows 界面汉化工具（等长覆盖，随时还原）
 
-双击运行（不带参数）：自动找 UV4.exe → 显示状态 → 给菜单，按数字就行。
+双击启动图形界面。拖入 exe 或使用 --target 指定程序。
 
 用法:
-  keil-cn                                交互模式（双击时走这里）
+  keil-cn                                图形界面
   keil-cn status                         查看目标文件状态
   keil-cn apply [--dry-run] [--verbose]  汉化（首次自动备份原版）
   keil-cn revert                         从备份还原为原版
@@ -198,12 +199,15 @@ const USAGE: &str = r#"Keil5 Toolbox 2.1  ·  by humu
   keil-cn export --out 文件.tsv           导出翻译模板
   keil-cn check                          检查字典哪些条目在本 exe 里真正命中
   keil-cn state [--off|--on]             查看/挂起/恢复 µVision 的菜单布局缓存
-  keil-cn mcp                            AI 接入：以 stdio MCP 服务方式运行（15 个 Keil 自动化工具）
+  keil-cn mcp                            MCP 服务（stdio，20 个工具）
+  keil-cn mcp --http [--port 8787]       仅本机 HTTP，POST /mcp
+  keil-cn --version                      显示版本
 
 参数:
-  --target <路径>   要处理的 exe，默认自动识别（UV4_PATH > 运行中的 µVision > 注册表 > 各盘符）
+  --target <路径>   要处理的 exe，默认自动识别（环境变量 > 常见路径 > 运行中的 µVision > 注册表）
   --dict  <路径>    额外字典（TSV：英文<TAB>中文），可重复，覆盖内置条目
-  --dry-run         只统计命中，不写文件
+  --dry-run         apply 只统计命中，不写文件
+  --no-registry     apply / revert 仅处理目标文件及备份，不修改菜单缓存
   --force           备份与当前文件不一致时，强制以当前文件作为新的“原版”
   --verbose         打印每一条命中的替换明细
   --all             连 .rdata 里的字面量一起扫（实验性，可能让工程文件读不出来，慎用）
@@ -241,6 +245,7 @@ fn parse_args() -> Result<Args, String> {
         no_menu: false,
         only_str: false,
         skip_file: None,
+        no_registry: false,
         state_off: false,
         state_on: false,
     };
@@ -255,6 +260,7 @@ fn parse_args() -> Result<Args, String> {
                 .ok_or_else(|| format!("参数 {} 缺少值", arg))
         };
         match arg {
+            "-V" | "--version" => a.cmd = "version".into(),
             "-h" | "--help" | "help" => {
                 a.cmd = "help".into();
             }
@@ -276,6 +282,7 @@ fn parse_args() -> Result<Args, String> {
             "--no-menu" => a.no_menu = true,
             "--only-str" => a.only_str = true,
             "--skip-file" => a.skip_file = Some(PathBuf::from(next(&mut i)?)),
+            "--no-registry" => a.no_registry = true,
             "--off" => a.state_off = true,
             "--on" => a.state_on = true,
             "--offset" => {
@@ -306,8 +313,14 @@ fn parse_args() -> Result<Args, String> {
         }
         i += 1;
     }
+    if a.no_registry && !matches!(a.cmd.as_str(), "apply" | "revert") {
+        return Err("--no-registry 仅适用于 apply 或 revert".into());
+    }
+    if a.dry_run && a.cmd != "apply" {
+        return Err("--dry-run 仅适用于 apply".into());
+    }
     if a.cmd.is_empty() {
-        a.cmd = "help".into();
+        a.cmd = if a.target_explicit { "gui" } else { "help" }.into();
     }
     Ok(a)
 }
@@ -342,27 +355,46 @@ fn load_dict(paths: &[PathBuf], only: bool) -> Result<dict::Dict, String> {
 }
 
 
+fn is_uv4(path: &Path) -> bool {
+    path.file_name().is_some_and(|name| name.eq_ignore_ascii_case("UV4.exe"))
+}
+
 fn main() -> ExitCode {
     out::init();
     // 不带参数 = 图形界面；带参数 = 命令行（脚本/自动化照旧）
     if std::env::args().nth(1).is_none() {
         let target = detect_target().unwrap_or_else(|| PathBuf::from(DEFAULT_TARGET));
         let d = load_dict(&[], false).unwrap_or_else(|_| dict::Dict::parse(EMBEDDED_DICT));
-        let code = gui::run(target, d);
+        let code = gui::run(target, d, false);
         return ExitCode::from(code as u8);
     }
     // MCP 模式：AI 客户端用管道拉起本进程，走 stdin/stdout 说 JSON-RPC，绝不能往 stdout 打别的东西
     if std::env::args().nth(1).as_deref() == Some("mcp") {
         return ExitCode::from(mcp::run() as u8);
     }
-    gui::attach_console();
     let mut a = match parse_args() {
         Ok(a) => a,
         Err(e) => {
+            gui::attach_console();
             sayeln!("参数错误：{}\n\n{}", e, usage());
             return ExitCode::from(2);
         }
     };
+
+    if a.cmd != "gui" {
+        gui::attach_console();
+    }
+    match a.cmd.as_str() {
+        "version" => {
+            sayln!("Keil5 Toolbox {}", VERSION);
+            return ExitCode::SUCCESS;
+        }
+        "help" => {
+            sayln!("{}", usage());
+            return ExitCode::SUCCESS;
+        }
+        _ => {}
+    }
 
     // 没显式给 --target 时自动找 µVision
     if !a.target_explicit {
@@ -380,10 +412,7 @@ fn main() -> ExitCode {
     };
 
     let code = match a.cmd.as_str() {
-        "help" => {
-            sayln!("{}", usage());
-            0
-        }
+        "gui" => gui::run(a.target, d, a.target_explicit),
         "status" => match patch::status(&a.target) {
             Ok(s) => {
                 sayln!("{}", s);
@@ -452,7 +481,7 @@ fn main() -> ExitCode {
         }
         "apply" => {
             if !a.dry_run {
-                sayln!("== keil-cn apply ==\n目标: {}", a.target.display());
+                sayln!("== {} apply ==\n目标: {}", prog(), a.target.display());
             }
             let skip_list: Vec<usize> = match &a.skip_file {
                 Some(p) => enc::read_text(p)
@@ -490,7 +519,7 @@ fn main() -> ExitCode {
                             sayeln!("\n已拒绝执行：\n{}", msg);
                             return ExitCode::from(3);
                         }
-                        patch::ApplyOutcome::Patched { hits, bytes } => {
+                        patch::ApplyOutcome::Patched { hits, .. } => {
                             sayln!("\n资源块解析：菜单 {}/{}  对话框 {}/{}  字符串表 {}/{}（成功/总数）",
                                 stats.menu_ok, stats.menu_ok + stats.menu_bad,
                                 stats.dlg_ok, stats.dlg_ok + stats.dlg_bad,
@@ -524,7 +553,7 @@ fn main() -> ExitCode {
                                 );
                             }
                             if a.dry_run {
-                                sayln!("预计写入字节：{}（与原文件等长）", bytes);
+                                sayln!("预览完成，未写入目标文件。");
                             }
 
                             if a.verbose {
@@ -558,7 +587,7 @@ fn main() -> ExitCode {
                             // 菜单改成中文后，µVision 里那份“英文菜单布局缓存”会把旧名字当成
                             // 自定义项目重新贴到菜单栏上，表现为菜单项重复、下拉框空白/串到工程窗口。
                             // 处理办法：把缓存子键整体改名挂起（不删除），revert 时原样改回来。
-                            if !a.dry_run {
+                            if !a.dry_run && !a.no_registry && is_uv4(&a.target) {
                                 match reg::suspend() {
                                     Ok(n) if n > 0 => sayln!(
                                         "菜单缓存：{} 项英文布局缓存已挂起（revert 会原样恢复）",
@@ -582,6 +611,9 @@ fn main() -> ExitCode {
             Ok(s) => {
                 sayln!("{}", s);
                 // 把 apply 时挂起的菜单布局缓存键名改回来（只改回原名，内容一个字节没动）
+                if a.no_registry || !is_uv4(&a.target) {
+                    return ExitCode::SUCCESS;
+                }
                 match reg::restore() {
                     Ok(n) if n > 0 => sayln!("菜单缓存：{} 项已恢复原名", n),
                     Ok(_) => {}
@@ -700,7 +732,7 @@ fn main() -> ExitCode {
             2
         }
     };
-    ExitCode::from(code)
+    ExitCode::from(code as u8)
 }
 
 

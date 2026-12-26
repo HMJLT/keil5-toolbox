@@ -1,436 +1,292 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Keil5 Toolbox — Keil µVision 5 本地化与 STM32 工具链自动化</title>
-<meta name="description" content="将 Keil µVision 5 界面资源替换为中文，并以 MCP 服务形式提供 20 个工具，覆盖工程解析、编译、源码修改、烧录与调试。单个 Windows 可执行文件，无运行时依赖。">
-<meta property="og:title" content="Keil5 Toolbox">
-<meta property="og:description" content="Keil µVision 5 本地化与 STM32 工具链自动化 · 单文件 · 无依赖 · 20 个 MCP 工具">
-<meta property="og:image" content="screenshot.png">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%23000'/><rect x='28' y='24' width='10' height='52' rx='5' fill='%230a84ff'/><rect x='46' y='38' width='10' height='38' rx='5' fill='%23f5f5f7'/><rect x='64' y='30' width='10' height='46' rx='5' fill='%2386868b'/></svg>">
-<style>
-:root{
-  --black:#000; --panel:#1d1d1f; --panel2:#161617;
-  --line:rgba(255,255,255,.12); --line-soft:rgba(255,255,255,.07);
-  --fg:#f5f5f7; --muted:#86868b; --muted2:#6e6e73;
-  --blue:#0a84ff; --blue-h:#3d9bff;
-  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
-  --mono:ui-monospace,SFMono-Regular,"SF Mono","Cascadia Code",Menlo,Consolas,monospace;
-}
-*{margin:0;padding:0;box-sizing:border-box}
-html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
-body{
-  background:var(--black); color:var(--fg); font-family:var(--sans);
-  line-height:1.5; -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
-  overflow-x:hidden;
-}
-a{color:inherit;text-decoration:none}
-img{display:block;max-width:100%}
-.wrap{width:min(1120px,88vw);margin:0 auto}
-
-/* ── 导航 ── */
-nav{
-  position:fixed;inset:0 0 auto;z-index:100;height:48px;
-  background:rgba(0,0,0,.72);backdrop-filter:saturate(180%) blur(20px);
-  -webkit-backdrop-filter:saturate(180%) blur(20px);
-  border-bottom:1px solid rgba(255,255,255,.08);
-}
-.nav-in{display:flex;align-items:center;height:48px;gap:34px}
-.brand{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;letter-spacing:-.01em}
-.brand i{display:block;width:8px;height:8px;border-radius:2px;background:var(--blue)}
-.nav-links{display:flex;gap:30px;margin-left:auto;font-size:12.5px;color:var(--muted)}
-.nav-links a{transition:color .2s}
-.nav-links a:hover{color:var(--fg)}
-.nav-btn{font-size:12px;padding:5px 14px;border-radius:980px;background:var(--blue);color:#fff;font-weight:500;transition:background .2s}
-.nav-btn:hover{background:var(--blue-h)}
-@media(max-width:820px){.nav-links{display:none}}
-
-/* ── Hero ── */
-header{padding:150px 0 0;text-align:center;position:relative}
-header::before{
-  content:"";position:absolute;left:50%;top:0;transform:translateX(-50%);
-  width:1100px;height:620px;pointer-events:none;
-  background:radial-gradient(ellipse at 50% 8%,rgba(10,132,255,.16),rgba(10,132,255,0) 62%);
-  z-index:-1;
-}
-.eyebrow{font-size:13px;color:var(--muted);letter-spacing:.02em}
-.eyebrow b{color:var(--fg);font-weight:500}
-h1{font-size:clamp(40px,7.2vw,82px);font-weight:600;letter-spacing:-.035em;line-height:1.04;margin:22px 0 0}
-h1 .dim{color:var(--muted2)}
-.lede{font-size:clamp(16px,1.6vw,20px);line-height:1.6;color:var(--muted);max-width:720px;margin:26px auto 0;letter-spacing:-.01em;text-wrap:pretty}
-.lede strong{color:var(--fg);font-weight:500}
-.cta{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-top:38px}
-.pill{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 26px;border-radius:980px;font-size:15px;font-weight:500;transition:all .22s ease}
-.pill-p{background:var(--blue);color:#fff}
-.pill-p:hover{background:var(--blue-h);transform:translateY(-1px)}
-.pill-s{border:1px solid rgba(255,255,255,.24);color:var(--fg)}
-.pill-s:hover{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.4)}
-.pill .ar{font-size:13px;opacity:.8}
-
-/* ── 产品图 ── */
-.hero-shot{margin:64px auto 0;position:relative;display:flex;justify-content:center}
-.hero-shot img{width:100%;max-width:920px;border-radius:18px;border:1px solid rgba(255,255,255,.13);
-  box-shadow:0 70px 140px -50px rgba(0,0,0,.95),0 0 0 1px rgba(255,255,255,.04) inset}
-.cap{font-size:12px;color:#8a8a8f;margin-top:18px;letter-spacing:.01em}
-
-/* ── 规格条 ── */
-.specstrip{display:grid;grid-template-columns:repeat(4,1fr);
-  border-top:1px solid var(--line-soft);border-bottom:1px solid var(--line-soft);margin-top:86px}
-.specstrip div{padding:30px 10px;text-align:center;border-right:1px solid var(--line-soft)}
-.specstrip div:last-child{border-right:none}
-.specstrip .v{font-size:clamp(24px,3.1vw,34px);font-weight:600;letter-spacing:-.03em;line-height:1.1}
-.specstrip .k{font-size:11.5px;color:var(--muted2);letter-spacing:.06em;margin-top:7px;text-transform:uppercase}
-@media(max-width:720px){
-  .specstrip{grid-template-columns:repeat(2,1fr)}
-  .specstrip div:nth-child(2){border-right:none}
-  .specstrip div:nth-child(1),.specstrip div:nth-child(2){border-bottom:1px solid var(--line-soft)}
-}
-
-/* ── Section ── */
-section{padding:132px 0 0}
-.sec-no{font-size:12px;font-weight:600;color:var(--blue);letter-spacing:.08em;font-variant-numeric:tabular-nums}
-h2{font-size:clamp(28px,4.4vw,50px);font-weight:600;letter-spacing:-.028em;line-height:1.1;margin:14px 0 0}
-.sec-lede{font-size:17px;line-height:1.62;color:var(--muted);max-width:660px;margin-top:20px;letter-spacing:-.005em}
-.sec-lede code{font-family:var(--mono);font-size:.88em;color:#a5b4c6}
-.split{display:grid;grid-template-columns:1.05fr .95fr;gap:64px;align-items:start;margin-top:44px}
-@media(max-width:900px){.split{grid-template-columns:1fr !important;gap:36px !important}}
-
-/* ── 数据表 ── */
-table{width:100%;border-collapse:collapse;font-size:14.5px}
-th{text-align:left;font-size:11.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;
-  color:var(--muted2);padding:0 0 12px;border-bottom:1px solid var(--line)}
-td{padding:17px 0;border-bottom:1px solid var(--line-soft);vertical-align:top;line-height:1.5}
-tr:last-child td{border-bottom:none}
-td:first-child{color:var(--muted);white-space:nowrap;padding-right:28px;width:38%}
-td em{font-style:normal;font-family:var(--mono);font-size:12.5px;color:#8fb6dd}
-.tt td:first-child{font-family:var(--mono);font-size:12.8px;color:#8fb6dd;width:40%}
-.tt th:first-child{width:40%}
-
-/* ── 卡片 ── */
-.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line-soft);
-  border:1px solid var(--line-soft);border-radius:18px;overflow:hidden;margin-top:44px}
-.tile{background:var(--black);padding:30px 26px 32px}
-.tile h3{font-size:15.5px;font-weight:600;letter-spacing:-.01em}
-.tile p{font-size:13.8px;line-height:1.62;color:var(--muted);margin-top:10px}
-@media(max-width:900px){.tiles{grid-template-columns:1fr}}
-
-/* ── 代码 ── */
-pre{background:var(--panel2);border:1px solid var(--line);border-radius:16px;padding:24px 26px;
-  overflow:auto;font-family:var(--mono);font-size:13px;line-height:1.75;color:#c9d4e2;margin-top:26px}
-pre .c{color:#5c6370}
-pre .k{color:#9fb6ff}
-pre .s{color:#8ee0b0}
-code.inl{font-family:var(--mono);font-size:12.6px;color:#a5b4c6;background:rgba(255,255,255,.05);
-  padding:1.5px 6px;border-radius:5px;border:1px solid rgba(255,255,255,.07)}
-
-/* ── 步骤 ── */
-.steps{counter-reset:s;margin-top:6px}
-.step{display:grid;grid-template-columns:44px 1fr;gap:20px;padding:22px 0;border-bottom:1px solid var(--line-soft)}
-.step:last-child{border-bottom:none}
-.step .n{counter-increment:s;font-size:12.5px;font-weight:600;color:var(--blue);font-variant-numeric:tabular-nums;padding-top:3px}
-.step .n::before{content:"0" counter(s)}
-.step h4{font-size:15.5px;font-weight:600;letter-spacing:-.01em}
-.step p{font-size:14px;color:var(--muted);margin-top:6px;line-height:1.6}
-
-/* ── 下载 ── */
-.dl{margin-top:132px;padding:72px 40px 76px;text-align:center;border-radius:26px;
-  background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,0));
-  border:1px solid var(--line-soft)}
-.dl h2{font-size:clamp(28px,4vw,44px)}
-.dl p{font-size:15.5px;color:var(--muted);margin-top:16px}
-.hash{font-family:var(--mono);font-size:11.5px;color:var(--muted2);margin-top:30px;line-height:2;word-break:break-all}
-.hash span{color:#8fb6dd}
-
-/* ── 页脚 ── */
-footer{border-top:1px solid var(--line-soft);margin-top:110px;padding:40px 0 60px}
-.foot{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;font-size:12.5px;color:var(--muted2)}
-.foot a:hover{color:var(--fg)}
-.foot .links{display:flex;gap:24px}
-.rise{opacity:0;transform:translateY(16px);transition:opacity .7s cubic-bezier(.2,.7,.3,1),transform .7s cubic-bezier(.2,.7,.3,1)}
-.rise.in{opacity:1;transform:none}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keil5 Toolbox · µVision 5 中文界面与工程自动化</title>
+  <meta name="description" content="为 Windows 上的 Keil µVision 5 提供可还原的中文界面与 20 个 MCP 工具。下载单文件工具箱，核对 SHA-256，配置本机工程。">
+  <meta name="theme-color" content="#eaf4fa">
+  <meta property="og:title" content="Keil5 Toolbox · µVision 5 中文界面与工程自动化">
+  <meta property="og:description" content="查看应用界面，下载 Windows 版，查阅汉化、还原与 MCP 工具参考。">
+  <meta property="og:image" content="https://hmjlt.github.io/keil5-toolbox/screenshot.png">
+  <link rel="stylesheet" href="manual.css">
+  <script src="manual.js" defer></script>
 </head>
-<body>
-
-<nav>
-  <div class="wrap nav-in">
-    <a class="brand" href="#top"><i></i>Keil5 Toolbox</a>
-    <div class="nav-links">
-      <a href="#localization">本地化</a>
-      <a href="#analysis">工程分析</a>
-      <a href="#tools">工具参考</a>
-      <a href="#integrate">接入</a>
-      <a href="#settings">设置</a>
-      <a href="#specs">规格</a>
+<body id="top">
+  <a class="skip" href="#main">跳到正文</a>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="chip" viewBox="0 0 36 36">
+      <path stroke="currentColor" stroke-width="2.5" stroke-linecap="round" d="M10 2v32m8-32v32m8-32v32M2 10h32M2 18h32M2 26h32"/>
+      <rect x="4" y="4" width="28" height="28" rx="6" fill="currentColor"/>
+      <path fill="#76cfff" d="M12 10h3.5v7l5.4-7h4.3l-6.3 7.6 6.5 8.4h-4.5l-5.4-7.6V26H12z"/>
+    </symbol>
+    <symbol id="download-icon" viewBox="0 0 24 24">
+      <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/>
+    </symbol>
+    <symbol id="external" viewBox="0 0 20 20">
+      <path d="M4 16 16 4M5 4h11v11" stroke="currentColor" stroke-width="1.8" fill="none"/>
+    </symbol>
+  </svg>
+  <header class="bar">
+    <div class="wrap nav">
+      <a class="brand" href="#top"><svg aria-hidden="true"><use href="#chip"/></svg>Keil5 Toolbox</a>
+      <nav aria-label="页面目录">
+        <a href="#download">下载校验</a>
+        <a href="#localization">界面汉化</a>
+        <a href="#integrate">MCP 接入</a>
+        <a href="#tools">工具参考</a>
+        <a href="#settings">设置</a>
+        <a href="#specs">规格</a>
+      </nav>
+      <a class="source" href="https://github.com/HMJLT/keil5-toolbox">GitHub <svg aria-hidden="true"><use href="#external"/></svg></a>
     </div>
-    <a class="nav-btn" href="https://github.com/HMJLT/keil5-toolbox/releases/latest">下载</a>
-  </div>
-</nav>
+  </header>
 
-<header id="top" class="wrap">
-  <div class="eyebrow">Keil µVision 5 · Windows 10 / 11 · <b>v2.2.0</b></div>
-  <h1>界面本地化。<br><span class="dim">工具链自动化。</span></h1>
-  <p class="lede">Keil5 Toolbox 以等长字节覆盖替换 µVision 5 的界面资源，并通过 MCP 服务暴露 20 个工具，使模型可以解析工程、编译、修改源码、烧录与调试。单文件、无运行时依赖。<strong>所有修改均可还原。</strong></p>
-  <div class="cta">
-    <a class="pill pill-p" href="https://github.com/HMJLT/keil5-toolbox/releases/latest">下载 v2.2.0</a>
-    <a class="pill pill-s" href="https://github.com/HMJLT/keil5-toolbox">查看源码 <span class="ar">↗</span></a>
-  </div>
-
-  <div class="hero-shot rise">
-    <img src="screenshot.png" alt="Keil5 Toolbox 主界面">
-  </div>
-  <div class="cap">主界面：本地化、还原、校验与 AI 接入</div>
-
-  <div class="specstrip rise">
-    <div><div class="v">2,849</div><div class="k">本地化字符串</div></div>
-    <div><div class="v">20</div><div class="k">MCP 工具</div></div>
-    <div><div class="v">660 KB</div><div class="k">可执行文件</div></div>
-    <div><div class="v">0</div><div class="k">第三方依赖</div></div>
-  </div>
-</header>
-
-<section id="localization" class="wrap">
-  <div class="rise">
-    <div class="sec-no">01 — Localization</div>
-    <h2>等长覆盖，可逐字节核验</h2>
-    <p class="sec-lede">直接改写 <code class="inl">UV4.exe</code> 的 PE 资源节：菜单、对话框与字符串表。不重排资源、不修改节表、不触碰注册表与快捷方式，目标文件长度保持 12,765,464 字节。</p>
-  </div>
-
-  <div class="split">
-    <div class="rise">
-      <table>
-        <tr><td>覆盖对象</td><td>246 个对话框、40 组菜单（含右键菜单）、字符串表条目，共 3,092 条命中</td></tr>
-        <tr><td>写入方式</td><td>槽位内等长覆盖，不新增资源段</td></tr>
-        <tr><td>编码策略</td><td>控件与标题分流，见右侧</td></tr>
-        <tr><td>备份</td><td><em>UV4.exe.keilcn-bak</em> 与 SHA-256 摘要</td></tr>
-        <tr><td>还原</td><td>单次操作回退，摘要一致方写入</td></tr>
-        <tr><td>校验</td><td><em>verify</em> 输出槽位外改动字节数：0</td></tr>
-        <tr><td>授权影响</td><td>无，Community 校验正常通过</td></tr>
-      </table>
-    </div>
-
-    <div class="rise">
-      <table>
-        <tr><th>编码分流</th><th>处理方式</th></tr>
-        <tr><td>控件 / 菜单 / 字符串表</td><td>运行时按 <em>CP1252</em> 解码，汉字按该编码拆为 UTF-16 低字节写入</td></tr>
-        <tr><td>对话框标题</td><td>运行时按系统 ANSI（<em>CP936</em>）解码，写入标准 UTF-16</td></tr>
-        <tr><td>Target 选项页签</td><td>实为 <em>SysTabControl32</em> 子项，按 CP1252 处理，以对话框 ID 白名单声明</td></tr>
-      </table>
-      <p style="font-size:13.2px;color:var(--muted2);margin-top:20px;line-height:1.65">方向写反会使该类文本整体显示为问号，这是多数第三方补丁失效的直接原因。</p>
-    </div>
-  </div>
-</section>
-
-<section id="analysis" class="wrap">
-  <div class="rise">
-    <div class="sec-no">02 — Analysis</div>
-    <h2>面向真实工程的静态分析</h2>
-    <p class="sec-lede">四项分析直接读取工程文件与链接产物，输出与 Keil 构建结果一致，可作为提交前检查或重构依据。</p>
-  </div>
-
-  <div class="tiles rise">
-    <div class="tile">
-      <h3>内存余量</h3>
-      <p>由 <code class="inl">IRAM</code> / <code class="inl">IROM</code> 推算器件容量，与链接结果比对，输出 Flash 与 RAM 的占用、余量与百分比。</p>
-    </div>
-    <div class="tile">
-      <h3>模块依赖</h3>
-      <p>扫描全工程 <code class="inl">#include</code> 构建引用图，标记被引排行、循环依赖与孤立头文件。</p>
-    </div>
-    <div class="tile">
-      <h3>链接映射</h3>
-      <p>解析 armlink map 的双表结构，按模块输出 Code、RO、RW、ZI 占用排行。</p>
-    </div>
-  </div>
-
-  <pre class="rise"><span class="c"># keil_memory 输出</span>
-Flash  89.4 KB / 1.00 MB    [##########------------------------]   8.7%   剩余 934.6 KB
-RAM    58.1 KB / 192.0 KB   [##############--------------------]  30.3%   剩余 133.9 KB
-
-结构   HAL 29 个 1.63 MB · FreeRTOS 10 个 473 KB · 应用层 4 个 12.72 MB
-依赖   cmsis_os.h 被 21 个文件引用 · detect_task.h 被 15 个
-占用   gimbal_task.o 4.0 KB 居首 · heap_4.o 占 24 KB RAM</pre>
-</section>
-
-<section id="tools" class="wrap">
-  <div class="rise">
-    <div class="sec-no">03 — MCP Tools</div>
-    <h2>20 个工具，覆盖完整开发流程</h2>
-    <p class="sec-lede">以 stdio 或本地 HTTP 承载 JSON-RPC，工具按职责分为五组。烧录类工具要求显式确认参数，避免误操作。</p>
-  </div>
-
-  <div class="split" style="margin-top:40px">
-    <div class="rise">
-      <table class="tt">
-        <tr><th>工程</th><th>说明</th></tr>
-        <tr><td>keil_doctor</td><td>环境自检：安装、编译器、路径</td></tr>
-        <tr><td>keil_discover</td><td>递归定位 <code class="inl">.uvprojx</code></td></tr>
-        <tr><td>keil_project</td><td>解析器件、Pack、分组与文件树</td></tr>
-      </table>
-      <table class="tt" style="margin-top:40px">
-        <tr><th>编译</th><th>说明</th></tr>
-        <tr><td>keil_build</td><td>增量编译</td></tr>
-        <tr><td>keil_rebuild</td><td>全量重编</td></tr>
-        <tr><td>keil_clean</td><td>清理产物</td></tr>
-        <tr><td>keil_errors</td><td>逐条解析编译器与链接器诊断</td></tr>
-        <tr><td>keil_explain</td><td>错误码说明与修复建议</td></tr>
-      </table>
-    </div>
-
-    <div class="rise">
-      <table class="tt">
-        <tr><th>源码</th><th>说明</th></tr>
-        <tr><td>keil_sread</td><td>按区间读取，带行号</td></tr>
-        <tr><td>keil_sedit</td><td>按行替换，写入前备份</td></tr>
-        <tr><td>keil_ssearch</td><td>工程全文检索</td></tr>
-      </table>
-      <table class="tt" style="margin-top:40px">
-        <tr><th>烧录与调试</th><th>说明</th></tr>
-        <tr><td>keil_flash</td><td>烧录，需 <code class="inl">confirm: true</code></td></tr>
-        <tr><td>keil_debug</td><td>无头调试：断点、运行、变量打印</td></tr>
-        <tr><td>keil_open</td><td>以 GUI 打开工程</td></tr>
-        <tr><td>keil_last_log</td><td>读取最近一次构建日志</td></tr>
-      </table>
-    </div>
-  </div>
-
-  <div class="rise" style="margin-top:46px">
-    <table class="tt">
-      <tr><th>分析</th><th>说明</th></tr>
-      <tr><td>keil_inventory</td><td>按分组、类型、目录分类统计，输出最大文件清单</td></tr>
-      <tr><td>keil_memory</td><td>Flash 与 RAM 占用、余量与百分比</td></tr>
-      <tr><td>keil_modules</td><td>依赖图、循环依赖、孤立头文件</td></tr>
-      <tr><td>keil_map</td><td>模块级 Code / RO / RW / ZI 排行</td></tr>
-      <tr><td>keil_audit</td><td>警告按类型与文件聚合，给出收敛优先级</td></tr>
-    </table>
-  </div>
-</section>
-
-<section id="integrate" class="wrap">
-  <div class="rise">
-    <div class="sec-no">04 — Integration</div>
-    <h2>接入 MCP 客户端</h2>
-    <p class="sec-lede">在客户端配置中声明本程序为 stdio 服务并指定工程路径。接入后可按任务粒度下达指令，由模型串联工具完成。</p>
-  </div>
-
-  <div class="split" style="grid-template-columns:1fr 1fr;gap:52px">
-    <div class="rise">
-      <div class="steps">
-        <div class="step">
-          <div class="n"></div>
-          <div><h4>运行并本地化</h4><p>启动程序，点击「开始汉化」。自动定位 <code class="inl">UV4.exe</code>，备份后写入。</p></div>
+  <main id="main">
+    <div class="cover">
+      <div class="wrap hero">
+        <div class="intro">
+          <div class="platform"><span class="window" aria-hidden="true"></span> Windows 10 / 11 <span>·</span> x64</div>
+          <h1>Keil5 Toolbox</h1>
+          <p class="subtitle">µVision 5 汉化与工程自动化</p>
+          <p class="summary">把菜单和对话框换成中文，随时从备份还原。也可以单独接入 MCP，让 AI 客户端读取 STM32 工程、分析编译错误，查看 Flash 和 RAM 余量。</p>
+          <div class="actions">
+            <a class="primary" href="https://github.com/HMJLT/keil5-toolbox/releases/download/v2.2.1/Keil5Toolbox.exe">
+              <svg aria-hidden="true"><use href="#download-icon"/></svg>下载 Windows 版 <span>v2.2.1</span>
+            </a>
+            <a class="jump" href="#integrate">接入 MCP <span aria-hidden="true">↓</span></a>
+          </div>
+          <div class="meta">单文件运行 <span>·</span> MIT 开源 <span>·</span> <a href="#download">校验 SHA-256</a></div>
         </div>
-        <div class="step">
-          <div class="n"></div>
-          <div><h4>复制接入配置</h4><p>点击「复制 AI 接入配置」，粘贴到客户端的 <code class="inl">mcpServers</code> 段。</p></div>
-        </div>
-        <div class="step">
-          <div class="n"></div>
-          <div><h4>重启客户端</h4><p>工具列表中出现 20 个 <code class="inl">keil_*</code> 工具。</p></div>
-        </div>
-        <div class="step">
-          <div class="n"></div>
-          <div><h4>下达任务</h4><p>由模型调用工具完成修改、编译、烧录与验证。</p></div>
-        </div>
+        <figure class="preview">
+          <div class="board">
+            <svg class="traces" viewBox="0 0 560 438" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <g id="bus" fill="none" stroke="currentColor" stroke-width="1.6">
+                  <path d="M79 86H48L19 57V29M79 100H45L8 63M79 114H24M79 128H33L12 149V183M79 142H41L24 159V193L6 211M79 156H52L39 169V217L19 237V282M79 170H63L52 181V240L33 259V294L11 316M79 184H68V267L49 286V320L17 352V386M79 286L64 301V334L33 365V400M79 321V344L49 374V411"/>
+                  <circle cx="19" cy="25" r="4"/><circle cx="20" cy="114" r="4"/><circle cx="12" cy="187" r="4"/><circle cx="19" cy="286" r="4"/><circle cx="17" cy="390" r="4"/><circle cx="33" cy="404" r="4"/><circle cx="49" cy="415" r="4"/>
+                </g>
+              </defs>
+              <use href="#bus"/><use href="#bus" transform="translate(560 438) rotate(180)"/>
+            </svg>
+            <a id="full-size" href="screenshot.png" aria-label="查看主界面原图">
+              <img id="screen" src="screenshot.png" width="840" height="792" alt="Keil5 Toolbox 主界面，显示汉化状态、还原操作和本机 MCP 服务" fetchpriority="high">
+            </a>
+          </div>
+          <figcaption>
+            <div class="switch" role="group" aria-label="选择应用截图" id="screens" hidden>
+              <button type="button" aria-pressed="true" data-img="screenshot.png">主界面</button>
+              <button type="button" aria-pressed="false" data-img="settings.png">设置页</button>
+            </div>
+            <a id="view-image" href="screenshot.png">查看原图 <svg aria-hidden="true"><use href="#external"/></svg></a>
+            <noscript><a href="settings.png">设置页原图</a></noscript>
+          </figcaption>
+        </figure>
       </div>
     </div>
 
-    <div class="rise">
-      <pre style="margin-top:0">{
-  <span class="k">"mcpServers"</span>: {
-    <span class="k">"keil"</span>: {
-      <span class="k">"command"</span>: <span class="s">"C:\\path\\to\\Keil5Toolbox.exe"</span>,
-      <span class="k">"args"</span>: [<span class="s">"mcp"</span>],
-      <span class="k">"env"</span>: {
-        <span class="k">"KEIL_PROJECT"</span>: <span class="s">"E:\\project\\MDK-ARM\\app.uvprojx"</span>
+    <div class="wrap">
+      <section id="download" class="split">
+        <div>
+          <h2>下载后，先核对文件</h2>
+          <p>将这两个文件保存在同一目录。在该目录打开 PowerShell，运行校验命令。结果一致后再双击启动工具箱。</p>
+          <ul class="files">
+            <li><a href="https://github.com/HMJLT/keil5-toolbox/releases/download/v2.2.1/Keil5Toolbox.exe"><svg aria-hidden="true"><use href="#download-icon"/></svg>Keil5Toolbox.exe</a></li>
+            <li><a href="https://github.com/HMJLT/keil5-toolbox/releases/download/v2.2.1/Keil5Toolbox.exe.sha256"><svg aria-hidden="true"><use href="#download-icon"/></svg>Keil5Toolbox.exe.sha256</a></li>
+          </ul>
+        </div>
+        <div class="terminal">
+          <div class="code-top">PowerShell <button type="button" data-copy="hash" hidden>复制校验命令</button></div>
+          <pre tabindex="0" aria-label="PowerShell 文件校验命令"><code id="hash">$file = '.\Keil5Toolbox.exe'
+$actual = (Get-FileHash $file -Algorithm SHA256).Hash
+$expected = (Get-Content "$file.sha256" -Raw).Trim().Split()[0]
+if ($actual -ne $expected) {
+    throw 'SHA-256 不一致，请重新下载'
+}
+'SHA-256 一致'</code></pre>
+        </div>
+      </section>
+
+      <section id="localization" class="split">
+        <div>
+          <h2>给 µVision 换上中文界面</h2>
+          <ol class="steps">
+            <li><h3>先在副本上试用</h3><p>关闭 µVision，复制 <code>UV4.exe</code> 到单独目录。在工具箱里选择「更换文件」，核对目标路径。</p></li>
+            <li><h3>汉化并核验</h3><p>点击「开始汉化」。工具会保留原版 <code>UV4.exe.keilcn-bak</code> 和 SHA-256 文件。用 <code>verify</code> 检查改动范围。</p></li>
+            <li><h3>需要时还原</h3><p>点击「还原英文原版」。如果备份或摘要缺失，先找回配套文件，避免覆盖其他版本。</p></li>
+          </ol>
+        </div>
+        <div>
+          <div class="readout">
+            <h3><code>UV4.exe</code> 副本测试 <span>5.43.1.0</span></h3>
+            <p><strong>3,094</strong> 条界面文字命中</p>
+            <table class="metrics">
+              <caption class="sr-only">副本中成功解析的资源块数与资源块总数</caption>
+              <thead><tr><th scope="col">资源块</th><th scope="col">已解析 / 总数</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">菜单与右键菜单</th><td>40 / 40</td></tr>
+                <tr><th scope="row">对话框</th><td>241 / 246</td></tr>
+                <tr><th scope="row">字符串表</th><td>259 / 259</td></tr>
+              </tbody>
+            </table>
+            <p>汉化前后文件等长，还原后 SHA-256 与原件一致。解析数量不代表每条文字都有译文，其他版本请先验证。</p>
+          </div>
+        </div>
+        <details class="wide">
+          <summary>命令行试用与菜单缓存</summary>
+          <p>默认操作可能挂起或恢复当前用户的 µVision 菜单布局缓存。对副本执行 <code>apply</code> 或 <code>revert</code> 时加上 <code>--no-registry</code> 可跳过这一步。</p>
+          <p>以下示例假设工具和副本都在当前目录。请按顺序逐条运行，第一条只预览，最后一条还原。</p>
+          <pre class="terminal" tabindex="0" aria-label="副本的预览、汉化、检查、还原命令"><code>.\Keil5Toolbox.exe apply --target .\UV4.exe --dry-run
+.\Keil5Toolbox.exe apply --target .\UV4.exe --no-registry
+.\Keil5Toolbox.exe verify --target .\UV4.exe
+.\Keil5Toolbox.exe revert --target .\UV4.exe --no-registry</code></pre>
+          <p>自定义译文可用 <code>export --out dict.tsv</code> 导出模板，以制表符分隔原文和译文，再通过 <code>--dict dict.tsv</code> 加载。</p>
+        </details>
+      </section>
+
+      <section id="integrate">
+        <div class="section-head">
+          <h2>接入 MCP 客户端</h2>
+          <div id="transports" class="switch" role="group" aria-label="选择接入方式" hidden>
+            <button type="button" aria-pressed="true" data-panel="stdio">stdio</button>
+            <button type="button" aria-pressed="false" data-panel="http">本机 HTTP</button>
+          </div>
+        </div>
+        <div class="split connect" id="stdio">
+          <div>
+            <h3>用 stdio 由客户端启动工具</h3>
+            <p>在工具箱主界面点击「复制 stdio 配置」，或复制此处的示例，将程序和工程路径改成实际路径。</p>
+            <p>把 <code>keil</code> 条目合并到客户端的 <code>mcpServers</code>，重启客户端。此模式无需开启 HTTP 服务。</p>
+          </div>
+          <div class="terminal">
+            <div class="code-top">JSON <button type="button" data-copy="config" hidden>复制接入配置</button></div>
+            <pre tabindex="0" aria-label="MCP 客户端配置示例"><code id="config">{
+  "mcpServers": {
+    "keil": {
+      "command": "C:\\Tools\\Keil5Toolbox.exe",
+      "args": ["mcp"],
+      "env": {
+        "KEIL_PROJECT": "D:\\MDK-ARM\\app.uvprojx"
       }
     }
   }
-}</pre>
-      <p style="font-size:13.4px;color:var(--muted);margin-top:22px;line-height:1.65">任务示例：「读取 <code class="inl">main.c</code> 第 30 行，将常量 100 改为 200，编译；若报错依据诊断修复后重编，最后烧录。」</p>
-    </div>
-  </div>
-</section>
+}</code></pre>
+          </div>
+        </div>
+        <div class="split connect" id="http">
+          <div>
+            <h3>用本机 HTTP 连接常驻服务</h3>
+            <p>在主界面点击「启动服务」，或在工具箱所在目录运行命令。将地址填入支持 HTTP 的本机 MCP 客户端。若改过端口，请同步更新地址。</p>
+            <p>服务仅监听本机回环地址。能访问该端口的本机进程可以调用工具，只在可信环境中按需开启。</p>
+          </div>
+          <div class="terminal">
+            <div class="code-top">PowerShell <button type="button" data-copy="start" hidden>复制启动命令</button></div>
+            <pre tabindex="0" aria-label="启动本机 HTTP 服务"><code id="start">.\Keil5Toolbox.exe mcp --http --port 8787</code></pre>
+            <div class="code-top">MCP · POST <button type="button" data-copy="url" hidden>复制地址</button></div>
+            <pre tabindex="0" aria-label="MCP 服务地址"><code id="url">http://127.0.0.1:8787/mcp</code></pre>
+          </div>
+        </div>
+        <p class="hint">首次连接可让客户端调用 <code>keil_doctor</code> 检查环境，再用 <code>keil_project</code> 确认目标芯片和工程。两种接入方式都无需先汉化。</p>
+      </section>
 
-<section id="settings" class="wrap">
-  <div class="rise">
-    <div class="sec-no">05 — Configuration</div>
-    <h2>设置集中在一页</h2>
-    <p class="sec-lede">端口、自启动、窗口行为与统计开关统一收拢，配置落到固定路径，GUI 内直接编辑，不需要手改 JSON。</p>
-  </div>
+      <section id="analysis" class="split">
+        <div>
+          <h2>排查工程的内存占用</h2>
+          <p>选好构建目标后，用同一次构建的日志和链接映射文件核对占用。工程分析也可以单独调用。</p>
+        </div>
+        <dl class="pairs">
+          <dt><code>keil_memory</code></dt><dd>从 IRAM 和 IROM 读取容量，对照链接结果检查 RAM 和 Flash 余量。</dd>
+          <dt><code>keil_map</code></dt><dd>按目标文件查看 Code、RO、RW、ZI 的占用，定位增长最快的模块。</dd>
+          <dt><code>keil_modules</code></dt><dd>沿着 <code>#include</code> 追踪模块关系，检查循环依赖和孤立头文件。</dd>
+        </dl>
+      </section>
 
-  <div class="split" style="grid-template-columns:0.86fr 1fr;gap:52px;margin-top:40px">
-    <div class="rise">
-      <img src="settings.png" alt="设置面板" style="width:100%;border-radius:14px;border:1px solid var(--line);display:block">
-    </div>
-    <div class="rise">
-      <table>
-        <tr><td>配置文件</td><td>%ProgramData%\Keil5Toolbox\config.json，不可写时回退 LOCALAPPDATA</td></tr>
-        <tr><td>开机自启动</td><td>写入 HKCU Run 键，值名 <em>Keil5Toolbox</em>，可在界面撤销</td></tr>
-        <tr><td>关闭窗口时最小化</td><td>不退出进程，后台 MCP 服务保持在线</td></tr>
-        <tr><td>MCP 监听</td><td>地址与端口 GUI 内编辑，默认 <em>127.0.0.1:8787</em>，保存即落盘</td></tr>
-        <tr><td>匿名统计</td><td>默认关闭，需同时勾选开关并填写地址才会发送</td></tr>
-        <tr><td>统计载荷</td><td>事件名、版本、CPU 架构、匿名客户端标识、替换条目数；不含路径、工程名与机器名</td></tr>
-      </table>
-    </div>
-  </div>
-</section>
-<section id="specs" class="wrap">
-  <div class="rise">
-    <div class="sec-no">06 — Specifications</div>
-    <h2>技术规格</h2>
-  </div>
-  <div class="split" style="grid-template-columns:1fr 1fr">
-    <div class="rise">
-      <table>
-        <tr><td>运行时</td><td>Windows 10 / 11 x64，无需 .NET、Python 或 VC 运行库</td></tr>
-        <tr><td>语言</td><td>Rust 2021，构建要求 1.70 以上</td></tr>
-        <tr><td>依赖</td><td>无第三方 crate，所需能力自实现</td></tr>
-        <tr><td>产物</td><td>711,680 字节，单文件</td></tr>
-        <tr><td>协议</td><td>Model Context Protocol，stdio 与 HTTP 双通道</td></tr>
-      </table>
-    </div>
-    <div class="rise">
-      <table>
-        <tr><td>本地化范围</td><td>246 个对话框、40 组菜单，3,092 条字符串</td></tr>
-        <tr><td>校验方式</td><td>逐字节比对，槽位外改动 0 字节</td></tr>
-        <tr><td>兼容性</td><td>Keil MDK 5.38a 实测；不改启动路径与注册表</td></tr>
-        <tr><td>许可</td><td>MIT</td></tr>
-        <tr><td>上游</td><td>MCP 层二改自 ZMC1011/dsh-keil-mcp（MIT）</td></tr>
-      </table>
-    </div>
-  </div>
-</section>
+      <section id="tools">
+        <div class="section-head">
+          <h2>MCP 工具参考</h2>
+          <output id="count" aria-live="polite" for="query category">共 20 个工具</output>
+        </div>
+        <div class="filters" hidden>
+          <label class="search">
+            <span class="sr-only">按工具名或说明搜索</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+            <input type="search" id="query" placeholder="搜索工具名或说明，如 RAM、编译">
+          </label>
+          <label><span class="sr-only">按用途筛选</span>
+            <select id="category">
+              <option value="">全部用途</option>
+              <option>工程</option><option>编译</option><option>源码</option><option>烧录与调试</option><option>分析</option>
+            </select>
+          </label>
+          <button type="button" id="reset">重置</button>
+        </div>
+        <table class="tools">
+          <caption class="sr-only">全部 MCP 工具名称、分组及功能</caption>
+          <thead><tr><th scope="col">工具名</th><th scope="col">用途</th><th scope="col">说明</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><code>keil_doctor</code></th><td>工程</td><td>检查 µVision 安装路径和默认工程。</td></tr>
+            <tr><th scope="row"><code>keil_discover</code></th><td>工程</td><td>递归查找 <code>.uvprojx</code> 工程文件。</td></tr>
+            <tr><th scope="row"><code>keil_project</code></th><td>工程</td><td>读取目标、器件、Pack、分组和源文件。</td></tr>
+            <tr><th scope="row"><code>keil_build</code></th><td>编译</td><td>增量编译，返回错误、警告和产物信息。</td></tr>
+            <tr><th scope="row"><code>keil_rebuild</code></th><td>编译</td><td>重新编译整个目标。</td></tr>
+            <tr><th scope="row"><code>keil_clean</code></th><td>编译</td><td>清理编译中间文件。</td></tr>
+            <tr><th scope="row"><code>keil_errors</code></th><td>编译</td><td>按文件、行号和错误码解析编译日志。</td></tr>
+            <tr><th scope="row"><code>keil_explain</code></th><td>编译</td><td>查询编译器或链接器错误码，获取排查建议。</td></tr>
+            <tr><th scope="row"><code>keil_sread</code></th><td>源码</td><td>按行号读取源码片段。</td></tr>
+            <tr><th scope="row"><code>keil_sedit</code></th><td>源码</td><td>按行替换源码，先备份原始字节。无法无损写回时中止。</td></tr>
+            <tr><th scope="row"><code>keil_ssearch</code></th><td>源码</td><td>在工程源文件中查找关键字。</td></tr>
+            <tr><th scope="row"><code>keil_flash</code></th><td>烧录与调试</td><td>烧录固件，需显式传入布尔值 <code>confirm: true</code>。仅凭擦除成功无法确认烧录完成。</td></tr>
+            <tr><th scope="row"><code>keil_open</code></th><td>烧录与调试</td><td>在 µVision 窗口打开工程。</td></tr>
+            <tr><th scope="row"><code>keil_last_log</code></th><td>烧录与调试</td><td>读取最近的编译或烧录日志尾部。</td></tr>
+            <tr><th scope="row"><code>keil_debug</code></th><td>烧录与调试</td><td>通过 µVision 和初始化脚本执行调试操作。</td></tr>
+            <tr><th scope="row"><code>keil_inventory</code></th><td>分析</td><td>按目录、分组和类型统计工程文件，列出大文件。</td></tr>
+            <tr><th scope="row"><code>keil_memory</code></th><td>分析</td><td>估算 Flash 与 RAM 的使用率和剩余空间。</td></tr>
+            <tr><th scope="row"><code>keil_modules</code></th><td>分析</td><td>分析头文件引用、循环依赖和孤立头文件。</td></tr>
+            <tr><th scope="row"><code>keil_map</code></th><td>分析</td><td>解析 armlink map，按模块查看代码和数据占用。</td></tr>
+            <tr><th scope="row"><code>keil_audit</code></th><td>分析</td><td>按文件和警告类型汇总构建日志。</td></tr>
+          </tbody>
+        </table>
+        <p id="empty" hidden>没有匹配的工具。请换个关键词，或点「重置」查看全部工具。</p>
+      </section>
 
-<div class="wrap">
-  <div class="dl rise">
-    <h2>下载 v2.2.0</h2>
-    <p>单文件，直接运行。修改前自动备份，可完整还原。</p>
-    <div class="cta" style="margin-top:28px">
-      <a class="pill pill-p" href="https://github.com/HMJLT/keil5-toolbox/releases/latest">获取 Keil5Toolbox.exe</a>
-      <a class="pill pill-s" href="https://github.com/HMJLT/keil5-toolbox">浏览仓库</a>
-    </div>
-    <div class="hash">SHA-256&nbsp;&nbsp;<span>1F85E15664D6113E850CDC73FC0D9F33F112763B3254C57FDE0FD09BE10E9C05</span></div>
-  </div>
-</div>
+      <section id="settings" class="split">
+        <div>
+          <h2>设置与数据范围</h2>
+          <p>修改后点击「保存设置」。若直接返回，未保存的修改会被放弃。</p>
+          <a class="jump" href="settings.png">查看设置页原图 <svg aria-hidden="true"><use href="#external"/></svg></a>
+        </div>
+        <dl class="pairs">
+          <dt>登录时启动</dt><dd>通过当前用户的 Windows <code>Run</code> 项启用，可在设置中关闭。</dd>
+          <dt>关闭时最小化</dt><dd>启用后，关闭按钮将窗口收至任务栏。按住 Shift 再关闭可退出。</dd>
+          <dt>MCP 服务</dt><dd>默认关闭。可设为随工具箱启动，端口默认 <code>8787</code>。</dd>
+          <dt>使用统计</dt><dd>默认开启，可随时关闭。指定 HTTPS 地址后，界面汉化成功时向该地址发送事件、应用名、版本、CPU 架构及命中计数，不包含路径或设备标识；地址留空则不发请求。</dd>
+          <dt>配置文件</dt><dd>按顺序查找 <code>KEIL5_TOOLBOX_CONFIG</code> 指向的绝对路径、已有个人配置，再查找 <code>%ProgramData%\Keil5Toolbox\config.json</code>。可在设置中打开实际目录。</dd>
+        </dl>
+      </section>
 
-<footer>
-  <div class="wrap foot">
-    <div>© 2026 HUMU · MIT License</div>
-    <div class="links">
-      <a href="https://github.com/HMJLT/keil5-toolbox">GitHub</a>
-      <a href="https://github.com/HMJLT/keil5-toolbox/issues">Issues</a>
-      <a href="https://github.com/HMJLT/keil5-toolbox/releases">Releases</a>
+      <section id="specs" class="split">
+        <div>
+          <h2>技术规格与源码</h2>
+          <p>独立开源项目。工具箱不包含 µVision、编译器、器件包或调试器驱动，相关功能需自行配置对应环境。</p>
+          <a class="jump" href="https://github.com/HMJLT/keil5-toolbox/releases/tag/v2.2.1">v2.2.1 发行说明 <svg aria-hidden="true"><use href="#external"/></svg></a>
+        </div>
+        <dl class="pairs">
+          <dt>平台</dt><dd>Windows 10 / 11 x64，单个可执行文件</dd>
+          <dt>实现</dt><dd>Rust 2021、Win32，无第三方 crate</dd>
+          <dt>接入方式</dt><dd>Model Context Protocol，支持 stdio 和本机 HTTP</dd>
+          <dt>许可证</dt><dd><a href="https://github.com/HMJLT/keil5-toolbox/blob/main/LICENSE">MIT</a>，MCP 层基于 <a href="https://github.com/ZMC1011/dsh-keil-mcp">dsh-keil-mcp</a> 改写。</dd>
+        </dl>
+      </section>
     </div>
-  </div>
-</footer>
-
-<script>
-const io=new IntersectionObserver((es)=>{
-  for(const e of es){ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } }
-},{threshold:.08,rootMargin:'0px 0px -40px'});
-document.querySelectorAll('.rise').forEach((el,i)=>{ el.style.transitionDelay=(i%3*70)+'ms'; io.observe(el); });
-</script>
+  </main>
+  <footer>
+    <div class="wrap">
+      <span>© 2026 HUMU</span>
+      <a href="https://github.com/HMJLT/keil5-toolbox/issues">反馈问题</a>
+      <a href="https://github.com/HMJLT/keil5-toolbox">源代码</a>
+      <a href="#top">返回顶部 ↑</a>
+    </div>
+  </footer>
+  <div class="sr-only" id="notice" role="status"></div>
 </body>
 </html>

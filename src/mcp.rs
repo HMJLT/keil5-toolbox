@@ -41,14 +41,6 @@ impl J {
             _ => "",
         }
     }
-    pub fn as_bool(&self) -> bool {
-        match self {
-            J::Bool(b) => *b,
-            J::Str(s) => s == "true" || s == "1" || s == "yes",
-            J::Num(n) => *n != 0.0,
-            _ => false,
-        }
-    }
     pub fn as_i64(&self) -> i64 {
         match self {
             J::Num(n) => *n as i64,
@@ -115,170 +107,10 @@ fn esc(s: &str, o: &mut String) {
     o.push('"');
 }
 
-struct Parser<'a> {
-    b: &'a [u8],
-    i: usize,
-}
-
-impl<'a> Parser<'a> {
-    fn new(s: &'a str) -> Self {
-        Parser { b: s.as_bytes(), i: 0 }
-    }
-    fn ws(&mut self) {
-        while self.i < self.b.len() && matches!(self.b[self.i], b' ' | b'\t' | b'\r' | b'\n') {
-            self.i += 1;
-        }
-    }
-    fn peek(&self) -> u8 {
-        if self.i < self.b.len() {
-            self.b[self.i]
-        } else {
-            0
-        }
-    }
-    fn parse(&mut self) -> Option<J> {
-        self.ws();
-        match self.peek() {
-            b'{' => self.obj(),
-            b'[' => self.arr(),
-            b'"' => self.string().map(J::Str),
-            b't' => self.lit("true", J::Bool(true)),
-            b'f' => self.lit("false", J::Bool(false)),
-            b'n' => self.lit("null", J::Null),
-            b'-' | b'0'..=b'9' => self.num(),
-            _ => None,
-        }
-    }
-    fn lit(&mut self, s: &str, v: J) -> Option<J> {
-        if self.b[self.i..].starts_with(s.as_bytes()) {
-            self.i += s.len();
-            Some(v)
-        } else {
-            None
-        }
-    }
-    fn num(&mut self) -> Option<J> {
-        let st = self.i;
-        while self.i < self.b.len()
-            && matches!(self.b[self.i], b'-' | b'+' | b'.' | b'e' | b'E' | b'0'..=b'9')
-        {
-            self.i += 1;
-        }
-        String::from_utf8_lossy(&self.b[st..self.i]).parse().ok().map(J::Num)
-    }
-    fn string(&mut self) -> Option<String> {
-        if self.peek() != b'"' {
-            return None;
-        }
-        self.i += 1;
-        let mut out = String::new();
-        while self.i < self.b.len() {
-            let c = self.b[self.i];
-            self.i += 1;
-            match c {
-                b'"' => return Some(out),
-                b'\\' => {
-                    let e = self.peek();
-                    self.i += 1;
-                    match e {
-                        b'"' => out.push('"'),
-                        b'\\' => out.push('\\'),
-                        b'/' => out.push('/'),
-                        b'b' => out.push('\u{8}'),
-                        b'f' => out.push('\u{c}'),
-                        b'n' => out.push('\n'),
-                        b'r' => out.push('\r'),
-                        b't' => out.push('\t'),
-                        b'u' => {
-                            let h = if self.i + 4 <= self.b.len() {
-                                String::from_utf8_lossy(&self.b[self.i..self.i + 4]).to_string()
-                            } else {
-                                String::new()
-                            };
-                            self.i += 4;
-                            if let Ok(n) = u32::from_str_radix(&h, 16) {
-                                if let Some(ch) = char::from_u32(n) {
-                                    out.push(ch);
-                                }
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-                _ => {
-                    // UTF-8 多字节：整段拷贝
-                    let start = self.i - 1;
-                    let len = utf8_len(c);
-                    self.i = (start + len).min(self.b.len());
-                    out.push_str(&String::from_utf8_lossy(&self.b[start..self.i]));
-                }
-            }
-        }
-        Some(out)
-    }
-    fn arr(&mut self) -> Option<J> {
-        self.i += 1;
-        let mut v = Vec::new();
-        loop {
-            self.ws();
-            if self.peek() == b']' {
-                self.i += 1;
-                return Some(J::Arr(v));
-            }
-            if self.i >= self.b.len() {
-                return Some(J::Arr(v));
-            }
-            v.push(self.parse()?);
-            self.ws();
-            if self.peek() == b',' {
-                self.i += 1;
-            }
-        }
-    }
-    fn obj(&mut self) -> Option<J> {
-        self.i += 1;
-        let mut m = Vec::new();
-        loop {
-            self.ws();
-            if self.peek() == b'}' {
-                self.i += 1;
-                return Some(J::Obj(m));
-            }
-            if self.i >= self.b.len() {
-                return Some(J::Obj(m));
-            }
-            let k = self.string()?;
-            self.ws();
-            if self.peek() == b':' {
-                self.i += 1;
-            }
-            let v = self.parse()?;
-            m.push((k, v));
-            self.ws();
-            if self.peek() == b',' {
-                self.i += 1;
-            }
-        }
-    }
-}
-
-fn utf8_len(b: u8) -> usize {
-    if b < 0x80 {
-        1
-    } else if b >> 5 == 0b110 {
-        2
-    } else if b >> 4 == 0b1110 {
-        3
-    } else if b >> 3 == 0b11110 {
-        4
-    } else {
-        1
-    }
-}
-
-pub fn parse_json(s: &str) -> Option<J> {
-    Parser::new(s).parse()
-}
+mod json;
+mod rpc;
+pub use json::parse_json;
+pub(crate) use rpc::{handle_str, PROTOCOLS};
 
 // ============================================================ 参数与路径
 
@@ -298,10 +130,6 @@ pub(crate) fn i_arg(a: &J, k: &str, def: i64) -> i64 {
         None => def,
     }
 }
-fn b_arg(a: &J, k: &str) -> bool {
-    a.get(k).map(|v| v.as_bool()).unwrap_or(false)
-}
-
 pub fn uv4_path() -> Result<PathBuf, String> {
     for key in ["KEIL_UV4", "UV4_PATH"] {
         if let Ok(v) = std::env::var(key) {
@@ -370,23 +198,9 @@ fn scan_uvprojx(dir: &Path) -> Option<PathBuf> {
     best
 }
 
-/// 读文件：先当 UTF-8，失败按 GBK 粗解（只取 ASCII 结构，中文可能变成替换符）
+/// 与字典和编辑器使用相同的 BOM、UTF-8、UTF-16 及 GBK 解码规则。
 pub(crate) fn read_lossy(p: &Path) -> String {
-    let raw = std::fs::read(p).unwrap_or_default();
-    if raw.len() >= 2 && raw[0] == 0xFF && raw[1] == 0xFE {
-        let mut s = String::new();
-        let mut i = 2;
-        while i + 1 < raw.len() {
-            let u = u16::from_le_bytes([raw[i], raw[i + 1]]);
-            s.push(char::from_u32(u as u32).unwrap_or('\u{fffd}'));
-            i += 2;
-        }
-        return s;
-    }
-    match std::str::from_utf8(&raw) {
-        Ok(s) => s.to_string(),
-        Err(_) => String::from_utf8_lossy(&raw).to_string(),
-    }
+    crate::enc::read_text(p).unwrap_or_default()
 }
 
 // ============================================================ .uvprojx 解析
@@ -548,7 +362,10 @@ pub fn parse_log(text: &str) -> LogInfo {
             Some(text[st + 1..e + 4].to_string())
         })
         .unwrap_or_default();
-    let success = errors == 0 && !text.contains("Target not created");
+    let success = !text.trim().is_empty()
+        && errors == 0
+        && !diags.iter().any(|d| d.sev == "error")
+        && !text.contains("Target not created");
     LogInfo {
         diags,
         errors,
@@ -783,7 +600,7 @@ pub fn tool_doctor(a: &J) -> Result<String, String> {
         Ok(p) => o.push(format!("  默认工程  : {}  ✓", p.display())),
         Err(e) => o.push(format!("  默认工程  : ✗ {}", e)),
     }
-    o.push(format!("  MCP 服务  : 内置 Rust 实现（无需 Python / pip）"));
+    o.push("  MCP 服务  : 内置 Rust 实现（无需 Python / pip）".into());
     Ok(o.join("\n"))
 }
 
@@ -851,10 +668,48 @@ pub fn tool_project(a: &J) -> Result<String, String> {
     Ok(o.join("\n"))
 }
 
+fn build_confirmed(mode: &str, code: i32, text: &str, info: &LogInfo) -> bool {
+    if !info.success || !(code == 0 || (code == 1 && info.warnings > 0)) {
+        return false;
+    }
+    let lower = text.to_ascii_lowercase();
+    if ["failed", "aborted", "cancelled", "canceled", "fatal error", "target not created"]
+        .iter().any(|marker| lower.contains(marker)) {
+        return false;
+    }
+    // A clean operation or a no-op incremental build may omit the error summary.
+    mode == "clean" || find_num(text, "Error(s)") == Some(0)
+        || lower.contains("up to date") || lower.contains("up-to-date")
+}
+
+#[test]
+fn build_needs_current_evidence_and_a_matching_exit_code() {
+    let good = r#""Objects\demo.axf" - 0 Error(s), 0 Warning(s)."#;
+    for (mode, code, text, success) in [
+        ("build", 0, good, true),
+        ("build", -1, good, false),
+        ("build", 2, good, false),
+        ("build", 0, "", false),
+        ("build", 0, "compiling...", false),
+        ("rebuild", 1, "0 Error(s), 2 Warning(s).", true),
+        ("rebuild", 0, "1 Error(s), 0 Warning(s).", false),
+        ("build", 0, "Target is up-to-date.", true),
+        ("clean", 0, "Clean target 'Demo'", true),
+        ("clean", 0, "Operation aborted", false),
+    ] {
+        assert_eq!(build_confirmed(mode, code, text, &parse_log(text)), success, "{text}");
+    }
+}
+
 fn build_impl(a: &J, mode: &str) -> Result<String, String> {
-    let proj = find_project(a)?;
+    let proj = std::env::current_dir().map_err(|e| e.to_string())?.join(find_project(a)?);
     let uv4 = uv4_path()?;
-    let log = proj.parent().unwrap_or(Path::new(".")).join(BUILD_LOG);
+    let dir = proj.parent().ok_or("找不到工程目录")?;
+    // A failed launch must never reuse an earlier successful build's log.
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
+        .map_err(|e| e.to_string())?.as_nanos();
+    let log = dir.join(format!("keil_build.{}.{stamp}.log", std::process::id()));
+    std::fs::File::create_new(&log).map_err(|e| format!("无法新建编译日志：{e}"))?;
     let flag = match mode {
         "rebuild" => "-r",
         "clean" => "-c",
@@ -872,9 +727,10 @@ fn build_impl(a: &J, mode: &str) -> Result<String, String> {
         args.push("-t".to_string());
         args.push(tgt);
     }
-    let (code, extra, dt) = run_uv4(&uv4, &args, proj.parent().unwrap_or(Path::new(".")), i_arg(a, "timeout", 600));
-    let text = if log.exists() { read_lossy(&log) } else { String::new() };
+    let (code, extra, dt) = run_uv4(&uv4, &args, dir, i_arg(a, "timeout", 600));
+    let text = crate::enc::read_text(&log).map_err(|e| format!("无法读取本次编译日志（退出码 {code}）：{e}"))?;
     let info = parse_log(&text);
+    let confirmed = build_confirmed(mode, code, &text, &info);
     let head = match mode {
         "rebuild" => "全量重编",
         "clean" => "清理",
@@ -883,7 +739,7 @@ fn build_impl(a: &J, mode: &str) -> Result<String, String> {
     let mut o = vec![format!(
         "{}{}（UV4 退出码 {}，耗时 {:.1}s）",
         head,
-        if info.success { "成功" } else { "失败" },
+        if confirmed { "成功" } else { "失败或未能确认完成" },
         code,
         dt
     )];
@@ -925,7 +781,10 @@ fn build_impl(a: &J, mode: &str) -> Result<String, String> {
     if !extra.is_empty() {
         o.push(format!("[UV4] {}", extra.chars().take(500).collect::<String>()));
     }
-    Ok(o.join("\n"))
+    if let Err(e) = std::fs::rename(&log, dir.join(BUILD_LOG)) {
+        o.push(format!("未更新最近日志：{e}。本次日志保留在 {}", log.display()));
+    }
+    if confirmed { Ok(o.join("\n")) } else { Err(o.join("\n")) }
 }
 
 pub fn tool_build(a: &J) -> Result<String, String> {
@@ -1037,38 +896,8 @@ pub fn tool_sread(a: &J) -> Result<String, String> {
     Ok(o.join("\n"))
 }
 
-pub fn tool_sedit(a: &J) -> Result<String, String> {
-    let p = check_file(a)?;
-    let text = read_lossy(&p);
-    let mut lines: Vec<String> = text.lines().map(|s| s.to_string()).collect();
-    let total = lines.len() as i64;
-    let s = i_arg(a, "start_line", 0);
-    let e = i_arg(a, "end_line", 0);
-    if s < 1 || e < s || e > total {
-        return Err(format!("行号范围 {}..{} 非法（文件共 {} 行）", s, e, total));
-    }
-    let newc = s_arg(a, "new_content");
-    let repl: Vec<String> = newc.lines().map(|x| x.to_string()).collect();
-    let n = repl.len();
-    lines.splice((s - 1) as usize..e as usize, repl);
-    // 备份
-    let bdir = p.parent().unwrap_or(Path::new(".")).join(".keil-mcp-backups");
-    let _ = std::fs::create_dir_all(&bdir);
-    let stamp = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis())
-        .unwrap_or(0);
-    let stem = p.file_stem().map(|x| x.to_string_lossy().to_string()).unwrap_or_default();
-    let bak = bdir.join(format!("{}.{}.bak", stem, stamp));
-    let _ = std::fs::write(&bak, &text);
-    std::fs::write(&p, lines.join("\n")).map_err(|e| format!("写入失败：{}", e))?;
-    Ok(format!(
-        "已改 {}\n替换 {} 行\n备份 {}",
-        p.display(),
-        n,
-        bak.display()
-    ))
-}
+mod source_edit;
+pub use source_edit::tool_sedit;
 
 pub fn tool_ssearch(a: &J) -> Result<String, String> {
     let root = {
@@ -1129,41 +958,8 @@ fn search_dir(dir: &Path, pat: &str, hits: &mut Vec<String>, limit: usize, depth
     }
 }
 
-pub fn tool_flash(a: &J) -> Result<String, String> {
-    if !b_arg(a, "confirm") {
-        return Ok("烧录属于破坏性操作，请传 confirm: true 再执行".into());
-    }
-    let proj = find_project(a)?;
-    let uv4 = uv4_path()?;
-    let log = proj.parent().unwrap_or(Path::new(".")).join(FLASH_LOG);
-    let mut args = vec![
-        "-f".to_string(),
-        proj.display().to_string(),
-        "-j0".to_string(),
-        "-o".to_string(),
-        log.display().to_string(),
-    ];
-    let tgt = s_arg(a, "target");
-    if !tgt.is_empty() {
-        args.push("-t".to_string());
-        args.push(tgt);
-    }
-    let (code, extra, dt) = run_uv4(&uv4, &args, proj.parent().unwrap_or(Path::new(".")), 180);
-    let text = if log.exists() { read_lossy(&log) } else { String::new() };
-    let ok = ["Verify OK", "Programming Done", "Application running", "Erase Done"]
-        .iter()
-        .any(|k| text.contains(k));
-    let tail: Vec<&str> = text.lines().rev().take(25).collect();
-    let tail: Vec<&str> = tail.into_iter().rev().collect();
-    Ok(format!(
-        "{}（退出码 {}，{:.1}s）\n{}\n--- 日志尾部 ---\n{}",
-        if ok { "烧录成功" } else { "烧录结束" },
-        code,
-        dt,
-        extra.chars().take(300).collect::<String>(),
-        tail.join("\n")
-    ))
-}
+mod flash;
+pub use flash::tool_flash;
 
 pub fn tool_open(a: &J) -> Result<String, String> {
     let proj = find_project(a)?;
@@ -1280,13 +1076,13 @@ pub const TOOLS: &[ToolDef] = &[
     ToolDef {
         name: "keil_rebuild",
         desc: "全量重新编译（UV4 -r）",
-        props: &[("project", ".uvprojx"), ("target", "Target")],
+        props: &[("project", ".uvprojx"), ("target", "Target"), ("timeout", "超时秒数，默认 600")],
         f: tool_rebuild,
     },
     ToolDef {
         name: "keil_clean",
         desc: "清理中间文件（UV4 -c）",
-        props: &[("project", ".uvprojx"), ("target", "Target")],
+        props: &[("project", ".uvprojx"), ("target", "Target"), ("timeout", "超时秒数，默认 600")],
         f: tool_clean,
     },
     ToolDef {
@@ -1406,253 +1202,66 @@ pub const TOOLS: &[ToolDef] = &[
     },
 ];
 
-fn tool_schema(t: &ToolDef) -> J {
-    let mut props = Vec::new();
-    for (k, d) in t.props {
-        props.push((
-            k.to_string(),
-            J::Obj(vec![
-                ("type".into(), J::Str("string".into())),
-                ("description".into(), J::Str(d.to_string())),
-            ]),
-        ));
-    }
-    J::Obj(vec![
-        ("type".into(), J::Str("object".into())),
-        ("properties".into(), J::Obj(props)),
-    ])
-}
-
-// ============================================================ MCP 循环
-
-thread_local! {
-    /// HTTP 传输时把响应捕获到内存，而不是写到 stdout。
-    static CAP: std::cell::RefCell<Option<Vec<u8>>> = std::cell::RefCell::new(None);
-}
-
-struct CapWriter;
-
-impl Write for CapWriter {
-    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        let captured = CAP.with(|c| {
-            let mut b = c.borrow_mut();
-            match b.as_mut() {
-                Some(v) => {
-                    v.extend_from_slice(buf);
-                    true
-                }
-                None => false,
-            }
-        });
-        if !captured {
-            let mut o = std::io::stdout();
-            o.write_all(buf)?;
-        }
-        Ok(buf.len())
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
-/// 处理一条 JSON-RPC 请求并返回响应正文；无响应（通知）时返回 None。
-/// stdio 与 HTTP 两种传输共用同一套协议实现。
-pub fn handle_str(line: &str) -> Option<String> {
-    let prev = CAP.with(|c| c.replace(Some(Vec::new())));
-    handle(line);
-    let buf = CAP.with(|c| c.replace(prev)).unwrap_or_default();
-    if buf.is_empty() {
-        None
-    } else {
-        Some(String::from_utf8_lossy(&buf).trim_end().to_string())
-    }
-}
-
-fn emit(out: &mut impl Write, v: J) {
-    let s = v.to_json();
-    let _ = writeln!(out, "{}", s);
-    let _ = out.flush();
-}
-
-fn reply_ok(mid: &J, text: String) {
-    let mut out = CapWriter;
-    emit(
-        &mut out,
-        J::Obj(vec![
-            ("jsonrpc".into(), J::Str("2.0".into())),
-            ("id".into(), mid.clone()),
-            (
-                "result".into(),
-                J::Obj(vec![
-                    (
-                        "content".into(),
-                        J::Arr(vec![J::Obj(vec![
-                            ("type".into(), J::Str("text".into())),
-                            ("text".into(), J::Str(text)),
-                        ])]),
-                    ),
-                    ("isError".into(), J::Bool(false)),
-                ]),
-            ),
-        ]),
-    );
-}
-
-fn reply_err(mid: &J, text: String) {
-    let mut out = CapWriter;
-    emit(
-        &mut out,
-        J::Obj(vec![
-            ("jsonrpc".into(), J::Str("2.0".into())),
-            ("id".into(), mid.clone()),
-            (
-                "result".into(),
-                J::Obj(vec![
-                    (
-                        "content".into(),
-                        J::Arr(vec![J::Obj(vec![
-                            ("type".into(), J::Str("text".into())),
-                            ("text".into(), J::Str(text)),
-                        ])]),
-                    ),
-                    ("isError".into(), J::Bool(true)),
-                ]),
-            ),
-        ]),
-    );
-}
-
-fn reply_raw(mid: &J, result: J) {
-    let mut out = CapWriter;
-    emit(
-        &mut out,
-        J::Obj(vec![
-            ("jsonrpc".into(), J::Str("2.0".into())),
-            ("id".into(), mid.clone()),
-            ("result".into(), result),
-        ]),
-    );
-}
-
-fn handle(line: &str) {
-    let msg = match parse_json(line) {
-        Some(m) => m,
-        None => return,
-    };
-    let method = msg.get("method").map(|v| v.as_str().to_string()).unwrap_or_default();
-    let mid = msg.get("id").cloned().unwrap_or(J::Null);
-
-    match method.as_str() {
-        "initialize" => reply_raw(
-            &mid,
-            J::Obj(vec![
-                ("protocolVersion".into(), J::Str("2024-11-05".into())),
-                (
-                    "capabilities".into(),
-                    J::Obj(vec![("tools".into(), J::Obj(vec![]))]),
-                ),
-                (
-                    "serverInfo".into(),
-                    J::Obj(vec![
-                        ("name".into(), J::Str("keil-mcp".into())),
-                        ("version".into(), J::Str("2.0.0-rust".into())),
-                    ]),
-                ),
-            ]),
-        ),
-        "notifications/initialized" => {}
-        "ping" => reply_raw(&mid, J::Obj(vec![])),
-        "tools/list" => {
-            let list: Vec<J> = TOOLS
-                .iter()
-                .map(|t| {
-                    J::Obj(vec![
-                        ("name".into(), J::Str(t.name.into())),
-                        ("description".into(), J::Str(t.desc.into())),
-                        ("inputSchema".into(), tool_schema(t)),
-                    ])
-                })
-                .collect();
-            reply_raw(&mid, J::Obj(vec![("tools".into(), J::Arr(list))]));
-        }
-        "tools/call" => {
-            let params = msg.get("params").cloned().unwrap_or(J::Null);
-            let name = params.get("name").map(|v| v.as_str().to_string()).unwrap_or_default();
-            let args = params.get("arguments").cloned().unwrap_or(J::Obj(vec![]));
-            match TOOLS.iter().find(|t| t.name == name) {
-                Some(t) => match (t.f)(&args) {
-                    Ok(s) => reply_ok(&mid, s),
-                    Err(e) => reply_err(&mid, format!("执行失败：{}", e)),
-                },
-                None => reply_err(&mid, format!("未知工具：{}", name)),
-            }
-        }
-        _ => {
-            if !matches!(mid, J::Null) {
-                let mut out = CapWriter;
-                emit(
-                    &mut out,
-                    J::Obj(vec![
-                        ("jsonrpc".into(), J::Str("2.0".into())),
-                        ("id".into(), mid),
-                        (
-                            "error".into(),
-                            J::Obj(vec![
-                                ("code".into(), J::Num(-32601.0)),
-                                ("message".into(), J::Str(format!("Method not found: {}", method))),
-                            ]),
-                        ),
-                    ]),
-                );
-            }
-        }
-    }
-}
-
-/// 进入 MCP 服务循环。返回进程退出码。
-/// 默认 stdio（AI 客户端用管道拉起）；`--http [--port N]` 走本地 HTTP。
-pub fn run() -> i32 {
-    let argv: Vec<String> = std::env::args().collect();
+/// 默认走 stdio；本机 HTTP 服务须显式指定 --http。
+fn transport(args: impl Iterator<Item = String>) -> Result<Option<u16>, &'static str> {
+    let mut args = args;
     let mut http = false;
-    let mut port: u16 = 0;
-    let mut i = 2;
-    while i < argv.len() {
-        match argv[i].as_str() {
-            "--http" => http = true,
-            "--port" => {
-                i += 1;
-                if let Some(v) = argv.get(i) {
-                    if let Ok(p) = v.parse::<u16>() {
-                        port = p;
-                    }
-                }
+    let mut port = None;
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--http" if !http => http = true,
+            "--port" if port.is_none() => {
+                port = Some(args.next()
+                    .and_then(|s| s.parse::<u16>().ok())
+                    .filter(|n| *n != 0)
+                    .ok_or("--port 需要 1 到 65535 之间的整数")?);
             }
-            _ => {}
+            _ => return Err("用法：mcp [--http [--port N]]"),
         }
-        i += 1;
     }
-
     if http {
-        let cfg = crate::config::Config::load();
-        let p = if port != 0 { port } else { cfg.mcp_port };
-        let host = cfg.mcp_host.clone();
-        return crate::httpsrv::serve(&host, p);
+        Ok(Some(port.unwrap_or_else(|| crate::config::Config::load().mcp_port)))
+    } else if port.is_some() {
+        Err("--port 必须与 --http 一起使用")
+    } else {
+        Ok(None)
+    }
+}
+
+pub fn run() -> i32 {
+    match transport(std::env::args().skip(2)) {
+        Ok(Some(port)) => return crate::httpsrv::serve(port),
+        Ok(None) => {}
+        Err(e) => {
+            eprintln!("{e}");
+            return 2;
+        }
     }
 
     let stdin = std::io::stdin();
+    let mut out = std::io::stdout().lock();
     for line in stdin.lock().lines() {
-        let line = match line {
-            Ok(l) => l,
-            Err(_) => break,
-        };
-        let l = line.trim();
-        if l.is_empty() {
+        let Ok(line) = line else { return 1 };
+        if line.trim().is_empty() {
             continue;
         }
-        handle(l);
+        if let Some(reply) = handle_str(&line).unwrap_or_else(Some) {
+            if writeln!(out, "{reply}").and_then(|_| out.flush()).is_err() {
+                return 1;
+            }
+        }
     }
     0
+}
+
+#[test]
+fn validate_transport_flags() {
+    let parse = |s: &str| transport(s.split_whitespace().map(str::to_owned));
+    assert_eq!(parse(""), Ok(None));
+    assert_eq!(parse("--http --port 9876"), Ok(Some(9876)));
+    for s in ["--port 2", "--http --port", "--http --port 0", "--http --port 65536", "--foo"] {
+        assert!(parse(s).is_err(), "{s}");
+    }
 }
 
 // ============================================================ GUI 用的小工具

@@ -2361,7 +2361,9 @@ Min/Max	限值
 ## ========== 菜单 / 右键菜单补充 ==========
 &Rebuild target	重新编译目标
 &Build target	编译目标
-Tr&anslate File	翻译文件
+Tr&anslate File	编译文件
+Manage Books...	管理手册
+&Both	两者
 Show I&nclude File Dependencies	显示包含文件依赖
 O&ptions...	选项
 Mana&ge Project Items...	管理工程项

@@ -1,16 +1,13 @@
-//! 全局配置：`C:\ProgramData\Keil5Toolbox\config.json`
-//!
-//! 刻意放在 ProgramData 而不是 exe 旁边：exe 常被拷到桌面/U 盘/安装目录，
-//! 配置跟着 exe 走会丢；ProgramData 是 Windows 上"与程序位置无关"的既定位置。
-//! 如果 ProgramData 不可写（普通用户没有建目录权限时会这样），自动回退到
-//! `%LOCALAPPDATA%\Keil5Toolbox\config.json`，界面里显示实际生效的路径。
-
+//! 配置读取顺序：显式指定文件、本用户已有配置、ProgramData。
+//! 统计默认开启；未填写接收地址时不产生任何网络请求。
 use crate::mcp::{parse_json, J};
+use std::io::{self, Write};
+use std::path::Path;
 use std::path::PathBuf;
 
 pub const DEFAULT_PORT: u16 = 8787;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Config {
     /// 上次选择的 µVision 可执行文件
     pub uv4: String,
@@ -22,12 +19,10 @@ pub struct Config {
     pub autostart: bool,
     /// 最小化时收进托盘
     pub minimize_to_tray: bool,
-    /// 匿名使用统计（默认关闭）
+    /// 匿名使用统计（默认开启，可随时关闭）
     pub telemetry_enabled: bool,
     /// 统计接收端，留空表示不发送
     pub telemetry_endpoint: String,
-    /// 匿名安装标识（首次保存时生成，可随时清空）
-    pub telemetry_client: String,
 }
 
 impl Default for Config {
@@ -39,90 +34,81 @@ impl Default for Config {
             mcp_port: DEFAULT_PORT,
             autostart: false,
             minimize_to_tray: false,
-            telemetry_enabled: false,
+            telemetry_enabled: true,
             telemetry_endpoint: String::new(),
-            telemetry_client: String::new(),
         }
     }
 }
 
 impl Config {
-    /// ProgramData 下的权威位置
+    fn explicit_path() -> Option<PathBuf> {
+        std::env::var_os("KEIL5_TOOLBOX_CONFIG")
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+    }
+
     pub fn primary_path() -> PathBuf {
-        PathBuf::from(r"C:\ProgramData\Keil5Toolbox").join("config.json")
+        let base = std::env::var_os("ProgramData")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(r"C:\ProgramData"));
+        base.join("Keil5Toolbox").join("config.json")
     }
 
-    /// 回退位置
-    pub fn fallback_path() -> PathBuf {
-        let base = std::env::var("LOCALAPPDATA").unwrap_or_else(|_| r"C:\Users\Public".to_string());
-        PathBuf::from(base).join("Keil5Toolbox").join("config.json")
+    fn user_path() -> Option<PathBuf> {
+        std::env::var_os("LOCALAPPDATA")
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+            .map(|p| p.join("Keil5Toolbox").join("config.json"))
     }
 
-    /// 实际生效的配置文件（已存在的优先，其次能写的 ProgramData，最后回退）
     pub fn path() -> PathBuf {
-        let p = Self::primary_path();
-        if p.exists() {
-            return p;
-        }
-        let f = Self::fallback_path();
-        if f.exists() {
-            return f;
-        }
-        p
+        Self::explicit_path()
+            .or_else(|| Self::user_path().filter(|p| p.exists()))
+            .unwrap_or_else(Self::primary_path)
     }
 
     pub fn load() -> Config {
-        let mut cfg = Config::default();
-        for p in [Self::primary_path(), Self::fallback_path()] {
-            if let Ok(s) = std::fs::read_to_string(&p) {
-                if Self::apply_json(&mut cfg, &s) {
-                    return cfg;
-                }
-            }
+        let path = Self::path();
+        let Ok(s) = std::fs::read_to_string(&path) else {
+            return Self::default();
+        };
+        let mut cfg = Self::default();
+        if !Self::apply_json(&mut cfg, &s) {
+            return Self::default();
         }
         cfg
     }
 
     fn apply_json(cfg: &mut Config, s: &str) -> bool {
         let j = match parse_json(s) {
-            Some(j) => j,
-            None => return false,
+            Some(j @ J::Obj(_)) => j,
+            _ => return false,
         };
         if let Some(v) = j.get("uv4") {
             cfg.uv4 = v.as_str().to_string();
         }
         if let Some(v) = j.get("mcp") {
-            if let Some(x) = v.get("enabled") {
-                cfg.mcp_enabled = x.as_bool();
+            if let Some(J::Bool(b)) = v.get("enabled") {
+                cfg.mcp_enabled = *b;
             }
-            if let Some(x) = v.get("host") {
-                let h = x.as_str();
-                if !h.is_empty() {
-                    cfg.mcp_host = h.to_string();
-                }
-            }
-            if let Some(x) = v.get("port") {
-                let p = x.as_i64();
-                if p > 0 && p < 65536 {
-                    cfg.mcp_port = p as u16;
+            if let Some(J::Num(p)) = v.get("port") {
+                if p.fract() == 0.0 && (1.0..=65535.0).contains(p) {
+                    cfg.mcp_port = *p as u16;
                 }
             }
         }
-        if let Some(v) = j.get("autostart") {
-            cfg.autostart = v.as_bool();
+        if let Some(J::Bool(b)) = j.get("autostart") {
+            cfg.autostart = *b;
         }
-        if let Some(v) = j.get("minimize_to_tray") {
-            cfg.minimize_to_tray = v.as_bool();
+        if let Some(J::Bool(b)) = j.get("minimize_to_tray") {
+            cfg.minimize_to_tray = *b;
         }
         if let Some(v) = j.get("telemetry") {
-            if let Some(x) = v.get("enabled") {
-                cfg.telemetry_enabled = x.as_bool();
+            if let Some(J::Bool(b)) = v.get("enabled") {
+                cfg.telemetry_enabled = *b;
             }
             if let Some(x) = v.get("endpoint") {
                 cfg.telemetry_endpoint = x.as_str().to_string();
-            }
-            if let Some(x) = v.get("client") {
-                cfg.telemetry_client = x.as_str().to_string();
             }
         }
         true
@@ -146,44 +132,78 @@ impl Config {
                 J::Obj(vec![
                     ("enabled".into(), J::Bool(self.telemetry_enabled)),
                     ("endpoint".into(), J::Str(self.telemetry_endpoint.clone())),
-                    ("client".into(), J::Str(self.telemetry_client.clone())),
                 ]),
             ),
         ])
         .to_json()
     }
 
-    /// 返回真正写入的路径
-    pub fn save(&self) -> std::io::Result<PathBuf> {
+    pub fn save(&self) -> io::Result<PathBuf> {
         let body = self.to_json();
-        let p = Self::primary_path();
-        if let Some(dir) = p.parent() {
-            if std::fs::create_dir_all(dir).is_ok() {
-                if std::fs::write(&p, body.as_bytes()).is_ok() {
-                    return Ok(p);
-                }
-            }
+        if let Some(p) = Self::explicit_path() {
+            return save_to(&p, &body);
         }
-        let f = Self::fallback_path();
-        if let Some(dir) = f.parent() {
-            std::fs::create_dir_all(dir)?;
+        let user = Self::user_path();
+        // 已经有个人配置的沿用个人目录，其余统一写到 ProgramData，保证单机配置只有一份。
+        if user.as_ref().is_some_and(|p| p.exists()) {
+            let p =
+                user.ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "未找到用户配置目录"))?;
+            return save_to(&p, &body);
         }
-        std::fs::write(&f, body.as_bytes())?;
-        Ok(f)
+        save_to(&Self::primary_path(), &body).or_else(|err| match user {
+            Some(p) => save_to(&p, &body),
+            None => Err(err),
+        })
+    }
+}
+
+fn save_to(path: &Path, body: &str) -> io::Result<PathBuf> {
+    let dir = path
+        .parent()
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "配置路径无效"))?;
+    std::fs::create_dir_all(dir)?;
+    let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&tmp)?;
+    let result = (|| {
+        file.write_all(body.as_bytes())?;
+        file.sync_all()?;
+        drop(file);
+        std::fs::rename(&tmp, path)
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    result.map(|_| path.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn config_roundtrip() {
+        let cfg = Config {
+            uv4: r"D:\开发 1\UV4.exe".into(),
+            mcp_port: 9090,
+            minimize_to_tray: true,
+            mcp_enabled: true,
+            ..Default::default()
+        };
+        let mut next = Config::default();
+        assert!(Config::apply_json(&mut next, &cfg.to_json()));
+        assert_eq!(cfg, next);
     }
 
-    /// 生成一个匿名标识（时间戳 + 进程号 + 目标路径散列，不含任何个人信息）
-    pub fn new_client_id() -> String {
-        use std::time::{SystemTime, UNIX_EPOCH};
-        let t = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0);
-        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-        for b in format!("{}-{}-{}", t, std::process::id(), std::env::consts::ARCH).bytes() {
-            h ^= b as u64;
-            h = h.wrapping_mul(0x0000_0100_0000_01b3);
+    #[test]
+    fn invalid_settings_do_not_enable_network_features() {
+        for p in ["0", "-1", "65536", "80.5"] {
+            let mut cfg = Config::default();
+            let raw=r#"{"mcp":{"host":"0.0.0.0","enabled":"yes","port":PORT},"telemetry":{"enabled":1}}"#.replace("PORT", p);
+            assert!(Config::apply_json(&mut cfg, &raw));
+            assert_eq!(cfg, Config::default());
         }
-        format!("{:016x}{:08x}", h, (t as u32))
+        assert!(!Config::apply_json(&mut Config::default(), "[]"));
     }
 }

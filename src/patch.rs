@@ -1,4 +1,4 @@
-//! Backup / patch / restore. Every write is an in-place, equal-length overwrite:
+//! Backup / patch / restore. All edits are equal-length before file replacement:
 //! no resource block sizes change, so the exe stays structurally identical.
 
 use std::fs;
@@ -105,44 +105,116 @@ pub fn file_sha(path: &Path) -> io::Result<String> {
     Ok(sha256::hex_of(&fs::read(path)?))
 }
 
-/// 写一个"可能正在运行中"的 exe。
-///
-/// 直接 `OpenOptions::write` 会被拒绝（映像已映射），但 Windows 允许**重命名**
-/// 正在运行的 exe：于是把原文件挪到一边、把新内容写到原位置，进程继续用旧句柄，
-/// 下次启动就读到新文件。任一步失败都会把原文件挪回来，不会留下半个 exe。
+/// A valid backup is a pair. Older versions wrote the SHA as one hex line.
+fn checked_backup(target: &Path) -> io::Result<Vec<u8>> {
+    let data = fs::read(backup_path(target))
+        .map_err(|e| io::Error::new(e.kind(), format!("无法读取原版备份：{e}")))?;
+    let record = fs::read_to_string(backup_sha_path(target))
+        .map_err(|e| io::Error::new(e.kind(), format!("无法读取备份 SHA-256 记录：{e}")))?;
+    if data.is_empty() || !record.trim().eq_ignore_ascii_case(&sha256::hex_of(&data)) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "备份文件校验失败，请检查原版备份和对应的 SHA-256 记录。",
+        ));
+    }
+    Ok(data)
+}
+
+/// Legacy releases store the original digest only. Reject a different build
+/// even if that executable also contains Chinese UI strings. Only the data
+/// and resource sections can vary. Headers, code and overlay must be intact.
+fn same_build(current: &[u8], original: &[u8]) -> bool {
+    if current.len() != original.len() {
+        return false;
+    }
+    let Ok(pe) = Pe::from_bytes(original.to_vec()) else {
+        return false;
+    };
+    let mut ranges = Vec::new();
+    for section in pe.sections {
+        if !matches!(
+            section.name.as_str(),
+            ".rsrc" | ".rdata" | ".data" | ".data1"
+        ) {
+            continue;
+        }
+        let start = section.raw_ptr as usize;
+        let Some(end) = start.checked_add(section.raw_size as usize) else {
+            return false;
+        };
+        if end > original.len() {
+            return false;
+        }
+        if end > start {
+            ranges.push((start, end));
+        }
+    }
+    ranges.sort_unstable();
+    let mut p = 0;
+    for (start, end) in ranges {
+        if start < p || original[p..start] != current[p..start] {
+            return false;
+        }
+        p = end;
+    }
+    original[p..] == current[p..]
+}
+
+/// Write and verify a sibling first. Replacing a locked image fails cleanly
+/// without removing its name or truncating the running executable.
 fn write_replacing(target: &Path, data: &[u8]) -> io::Result<()> {
-    let name = target
-        .file_name()
-        .map(|s| s.to_string_lossy().to_string())
-        .unwrap_or_else(|| "target.exe".to_string());
-    let dir = target.parent().unwrap_or_else(|| Path::new("."));
-    let tmp = dir.join(format!("{}.keilcn-new", name));
-    // 旧文件用唯一名，避免上次运行残留挡路（残留是允许的，进程退出后可手动删）
-    let stamp = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
-    let old = dir.join(format!("{}.keilcn-old.{}", name, stamp));
-
-    let _ = fs::remove_file(&tmp);
-    fs::write(&tmp, data)?;
-
-    if let Err(e) = fs::rename(target, &old) {
+    let mut name = target.as_os_str().to_owned();
+    name.push(format!(".keilcn-new.{}", std::process::id()));
+    let tmp = PathBuf::from(name);
+    let mut file = fs::OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .open(&tmp)?;
+    let result = (|| {
+        file.write_all(data)?;
+        file.sync_all()?;
+        drop(file);
+        check_bytes(&tmp, data)?;
+        fs::rename(&tmp, target).map_err(|e| {
+            io::Error::new(
+                e.kind(),
+                format!(
+                    "无法替换 {}，请先关闭 µVision 并检查写入权限：{e}",
+                    target.display()
+                ),
+            )
+        })
+    })();
+    if result.is_err() {
         let _ = fs::remove_file(&tmp);
-        return Err(e);
     }
-    match fs::rename(&tmp, target) {
-        Ok(()) => {
-            // 删不掉就留着，不影响使用
-            let _ = fs::remove_file(&old);
-            Ok(())
-        }
-        Err(e) => {
-            let _ = fs::rename(&old, target);
-            let _ = fs::remove_file(&tmp);
-            Err(e)
-        }
+    result?;
+    check_bytes(target, data)
+}
+
+fn check_bytes(path: &Path, data: &[u8]) -> io::Result<()> {
+    if fs::read(path)? != data {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("文件内容与预期不符：{}", path.display()),
+        ));
     }
+    Ok(())
+}
+
+/// Do not change the target until both backup files have passed readback.
+fn save_backup(target: &Path, data: &[u8], previous: Option<&[u8]>) -> io::Result<()> {
+    let bak = backup_path(target);
+    let record = backup_sha_path(target);
+    let digest = format!("{}\n", sha256::hex_of(data));
+    write_replacing(&bak, data)?;
+    if let Err(err) = write_replacing(&record, digest.as_bytes()) {
+        if let Some(old) = previous {
+            write_replacing(&bak, old)?;
+        }
+        return Err(err);
+    }
+    check_bytes(&bak, data)
 }
 
 /// 目标文件当前处于哪种状态。界面层据此决定显示什么、允许做什么。
@@ -178,10 +250,7 @@ pub fn has_text(target: &Path, s: &str) -> bool {
     let Ok(bytes) = fs::read(target) else {
         return false;
     };
-    let needle: Vec<u8> = s
-        .encode_utf16()
-        .flat_map(|u| u.to_le_bytes())
-        .collect();
+    let needle: Vec<u8> = s.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
     if needle.is_empty() || bytes.len() < needle.len() {
         return false;
     }
@@ -234,10 +303,7 @@ fn noise(t: &str) -> bool {
     }
     // 驼峰内部标识符：无空格、全 ASCII 字母数字、含大写、够长
     let only_ident = t.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
-    !t.contains(' ')
-        && only_ident
-        && t.chars().any(|c| c.is_ascii_uppercase())
-        && t.len() > 8
+    !t.contains(' ') && only_ident && t.chars().any(|c| c.is_ascii_uppercase()) && t.len() > 8
 }
 
 pub fn build_plan(
@@ -249,7 +315,16 @@ pub fn build_plan(
     only_str: bool,
     skip_offsets: &[usize],
 ) -> (Plan, res::Stats) {
-    build_plan_ex(pe, dict, strict, raw_scan, no_menu, only_str, skip_offsets, true)
+    build_plan_ex(
+        pe,
+        dict,
+        strict,
+        raw_scan,
+        no_menu,
+        only_str,
+        skip_offsets,
+        true,
+    )
 }
 
 /// 只有 µVision 真正加载的那一份资源才值得改：中文系统上 Windows 的语言回落
@@ -301,8 +376,6 @@ pub fn build_plan_ex(
     let skip_set: std::collections::HashSet<usize> = skip_offsets.iter().copied().collect();
     // 需要整块重排的块名（该块里至少有一条译文比原槽位长）
     let mut blocks_needing_repack: std::collections::HashSet<String> = Default::default();
-    // 重排时被降级回原文的条目：从计划里摘掉，绝不能按老偏移单写
-    let mut drop_mask: Vec<bool> = Vec::new();
 
     for s in strings {
         if skip_set.contains(&s.off) {
@@ -368,8 +441,12 @@ pub fn build_plan_ex(
             plan.class_like += 1;
             continue;
         }
-        if s.text.contains('%') || s.text.contains('|') || s.text.contains('\\')
-            || s.text.contains('{') || s.text.contains('}') || s.text.trim().chars().count() < 2
+        if s.text.contains('%')
+            || s.text.contains('|')
+            || s.text.contains('\\')
+            || s.text.contains('{')
+            || s.text.contains('}')
+            || s.text.trim().chars().count() < 2
         {
             plan.format_str += 1;
             continue;
@@ -384,7 +461,10 @@ pub fn build_plan_ex(
         }
         // RT_STRING 要换成"GBK 走私形态"，否则 µVision 的 CP1252 窄字符转换会把
         // 汉字压成 '?'（详见 gbk.rs）；menu/dialog 由 Windows 按 CP936 转换，用真汉字。
-        let (full, plain) = match (gbk::native(s.kind, &s.block, &full_raw), gbk::native(s.kind, &s.block, &plain_raw)) {
+        let (full, plain) = match (
+            gbk::native(s.kind, &s.block, &full_raw),
+            gbk::native(s.kind, &s.block, &plain_raw),
+        ) {
             (Ok(f), Ok(p)) => (f, p),
             _ => {
                 plan.smuggle_fail += 1;
@@ -448,7 +528,7 @@ pub fn build_plan_ex(
     dedup_names(&mut plan);
 
     // ---- 整块重排：把放不下的块重新打包成"总长不超原块"的镜像 ----
-    drop_mask = vec![false; plan.hits.len()];
+    let mut drop_mask = vec![false; plan.hits.len()];
     if !blocks_needing_repack.is_empty() {
         let leaves = pe.leaves();
         let names: Vec<String> = {
@@ -528,11 +608,7 @@ pub fn build_plan_ex(
                 let mut worst = 0usize;
                 for &i in &in_this_block {
                     let h = &plan.hits[i];
-                    let extra = h
-                        .replacement
-                        .encode_utf16()
-                        .count()
-                        .saturating_sub(h.units);
+                    let extra = h.replacement.encode_utf16().count().saturating_sub(h.units);
                     if extra > worst {
                         worst = extra;
                         victim = Some(i);
@@ -571,55 +647,6 @@ pub fn build_plan_ex(
     (plan, stats)
 }
 
-/// 菜单/命令名的归一化键：去掉加速键后缀、省略号、空白与零宽字符，转小写。
-fn name_key(s: &str) -> String {
-    let mut t = s.trim().to_string();
-    // 去掉尾部 "(&X)" 或 "(&X)..." 这种加速键写法
-    for _ in 0..3 {
-        if t.ends_with("...") {
-            t.truncate(t.len() - 3);
-            continue;
-        }
-        let n = t.len();
-        if n >= 5 && t.ends_with(')') {
-            if let Some(open) = t.rfind("(&") {
-                if n - open <= 5 {
-                    t.truncate(open);
-                    continue;
-                }
-            }
-        }
-        break;
-    }
-    let mut out = String::with_capacity(t.len());
-    for ch in t.chars() {
-        if ch.is_whitespace() || ch == '\u{200b}' || ch == '\u{feff}' {
-            continue;
-        }
-        out.push(ch);
-    }
-    out.to_lowercase()
-}
-
-/// 这个名字有没有可能被 µVision 当作菜单/命令名登记？
-/// 菜单栏字符串都是短的、不带 `\t`、不带 `\n`（那是提示文本），
-/// 对话框按钮/静态文本不参与菜单登记，所以不用管。
-fn name_like(h: &Hit) -> bool {
-    match h.kind {
-        // 只有“会被 µVision 当名字登记”的三类需要唯一：
-        // 菜单项、菜单栏标题块里的短串。对话框标题/对话框控件、普通字符串
-        // 各自独立（同一个词出现在多个对话框里完全正常），不参与去重。
-        "menu" => true,
-        "string" => {
-            title_block(&h.block)
-                && !h.original.contains('\n')
-                && !h.original.contains('\t')
-                && h.original.chars().count() <= 40
-        }
-        _ => false,
-    }
-}
-
 /// 顶层菜单栏标题所在的 STRING 块（实测 UV4 5.43：这 11 条标题就在这几个块的短串里）
 fn title_block(block: &str) -> bool {
     matches!(
@@ -634,67 +661,20 @@ fn title_block(block: &str) -> bool {
     )
 }
 
-/// µVision 登记菜单名时走的是**窄字符**通道：非 ASCII 会被替成 '?'，
-/// 于是"文件/编辑/视图"全都变成同一个键，报 `The top level menu '??' already exists`。
-/// 实测把 ASCII 部分做出区分（`文件(&F)` vs `编辑(&E)`）就完全正常——
-/// 这也是官方日语版 `ファイル(&F)` 能共存的原因。
-/// **历史机制，已不再用于去重键**：曾用"只保留 ASCII"的方式给菜单名做键，
-/// 因为真实汉字会全被压成 '?' 而撞键。现在改成 GBK 走私（见 gbk.rs），
-/// 译文逐字节唯一，这个函数只剩诊断价值。
-#[allow(dead_code)]
-fn ascii_key(s: &str) -> String {
-    s.chars()
-        .filter(|c| c.is_ascii() && !c.is_whitespace())
-        .collect::<String>()
-        .to_lowercase()
-}
-
-/// µVision 按**名字**登记顶层菜单：两个不同资源翻成同一个名字 →
-/// `The top level menu '??' already exists`。这里保证"译文名"全局唯一：
-/// 先让菜单栏类资源（STRING 块里的短名字）优先，再按偏移顺序；重复的直接保留英文。
+/// Only top-level string-table captions must be unique. Repeated commands
+/// in separate context menus must all remain translatable. Hits are already
+/// ordered by source offset, so the first title wins deterministically.
 fn dedup_names(plan: &mut Plan) {
-    if plan.hits.is_empty() {
-        return;
-    }
-    let mut order: Vec<usize> = (0..plan.hits.len()).collect();
-    order.sort_by_key(|&i| {
-        let h = &plan.hits[i];
-        let prio = match h.kind {
-            "string" => 0usize,
-            "menu" => 1,
-            _ => 2,
-        };
-        (prio, h.off)
+    let mut used = std::collections::HashSet::new();
+    let before = plan.hits.len();
+    plan.hits.retain(|h| {
+        let title = h.kind == "string"
+            && title_block(&h.block)
+            && !h.original.contains(['\n', '\t'])
+            && h.original.chars().count() <= 40;
+        !title || used.insert(h.replacement.clone())
     });
-    let mut used: std::collections::HashSet<String> = std::collections::HashSet::new();
-    let mut keep = vec![true; plan.hits.len()];
-    for i in order {
-        // 菜单项（含右键上下文菜单）允许重复：µVision 只有在**顶层菜单栏标题**
-        // 重名时才报 `The top level menu '…' already exists`，而标题来自 STRING
-        // 块（见 title_block）。对菜单项做唯一化只会让重复出现的条目整条退回英文，
-        // 表现就是"右键菜单还夹着英文"。
-        if plan.hits[i].kind == "menu" {
-            continue;
-        }
-        if !name_like(&plan.hits[i]) {
-            continue;
-        }
-        let is_title = title_block(&plan.hits[i].block);
-        // 走私形态下译文是逐字节唯一的 GBK 字节串，直接用整串做键即可；
-        // 只剩"两处真的译成同一个词"才会撞——那种情况必须留一条英文，
-        // 否则 µVision 会报 `The top level menu '…' already exists` 直接退出。
-        let (bucket, k) = if is_title {
-            ("A".to_string(), plan.hits[i].replacement.clone())
-        } else {
-            ("N".to_string(), name_key(&plan.hits[i].replacement))
-        };
-        if !used.insert(format!("{}:{}", bucket, k)) {
-            keep[i] = false;
-            plan.dup_skipped += 1;
-        }
-    }
-    let mut it = keep.iter();
-    plan.hits.retain(|_| *it.next().unwrap_or(&true));
+    plan.dup_skipped += before - plan.hits.len();
 }
 
 /// 计划里所有“会被改写的字节区间”：字符串槽位 + 整块重排块
@@ -763,7 +743,6 @@ pub enum ApplyOutcome {
     Refused(String),
 }
 
-
 /// 产品名里的 µ(U+00B5)/μ(U+03BC) 在 ANSI 通道会被压成单字节 0xB5，再按 GBK 解释就变成
 /// “礦”。这里把它等长改写成 u（µVision → uVision），字节数完全不变，只影响产品名显示。
 fn mu_fix(buf: &mut [u8]) -> usize {
@@ -771,9 +750,7 @@ fn mu_fix(buf: &mut [u8]) -> usize {
     let mut i = 0usize;
     while i + 14 <= buf.len() {
         let is_mu = (buf[i] == 0xB5 && buf[i + 1] == 0) || (buf[i] == 0xBC && buf[i + 1] == 0x03);
-        if is_mu
-            && &buf[i + 2..i + 14] == b"V\x00i\x00s\x00i\x00o\x00n\x00".as_ref()
-        {
+        if is_mu && &buf[i + 2..i + 14] == b"V\x00i\x00s\x00i\x00o\x00n\x00".as_ref() {
             buf[i] = b'u';
             buf[i + 1] = 0;
             n += 1;
@@ -798,22 +775,17 @@ pub fn apply(
     skip_offsets: &[usize],
 ) -> io::Result<(ApplyOutcome, Plan, res::Stats)> {
     let cur = fs::read(target)?;
-    let bak = backup_path(target);
-    let bak_sha_file = backup_sha_path(target);
-    let cur_sha = sha256::hex_of(&cur);
-
-    // 决定"拿哪份字节当打补丁的基准"：
-    //  - 一般就是当前 exe；
-    //  - 已经汉化过（当前与备份不同、但里面已经是中文）时，必须以**原版备份**为基准，
-    //    否则英文早被换掉了，新字典一条也命中不了 —— 表现为"重新汉化没反应"。
-    let mut base = cur.clone();
+    let old = if backup_path(target).try_exists()? || backup_sha_path(target).try_exists()? {
+        Some(checked_backup(target)?)
+    } else {
+        None
+    };
+    let mut base = cur.as_slice();
     let mut conflict = false;
-    if bak.exists() {
-        let bak_data = fs::read(&bak)?;
-        let bak_sha = sha256::hex_of(&bak_data);
-        if bak_sha != cur_sha {
-            if looks_localized(target) {
-                base = bak_data;
+    if let Some(backup) = old.as_deref() {
+        if backup != cur {
+            if same_build(&cur, backup) && looks_localized(target) {
+                base = backup;
             } else if !force {
                 conflict = true;
             }
@@ -822,22 +794,35 @@ pub fn apply(
 
     // 产品名 µ→u 在“读入后立刻”归一到源数据里，后面所有解析/计划/写盘都基于同一份字节，
     // 这样 apply 与 verify 的口径完全一致（等长改写，不改变任何偏移）。
-    let mut fixed = base.clone();
-    let mu_n = mu_fix(&mut fixed);
-    let _ = mu_n;
+    let mut fixed = base.to_vec();
+    let restricted = !only_offsets.is_empty();
+    if !restricted {
+        mu_fix(&mut fixed);
+    }
     let pe = Pe::from_bytes(fixed.clone())
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e.to_string()))?;
-    let (mut plan, stats) = build_plan(&pe, dict, strict, raw_scan, no_menu, only_str, skip_offsets);
-    if !only_offsets.is_empty() {
+    // Repacking moves neighbouring entries. A single-offset operation must
+    // only write the selected slot and skip any replacement that cannot fit.
+    let (mut plan, stats) = build_plan_ex(
+        &pe,
+        dict,
+        strict,
+        raw_scan,
+        no_menu,
+        only_str,
+        skip_offsets,
+        !restricted,
+    );
+    if restricted {
         plan.hits.retain(|h| only_offsets.contains(&h.off));
     }
 
     if conflict {
         return Ok((
             ApplyOutcome::Refused(format!(
-                "目标文件与备份不一致，而且看不出是汉化版（可能被 Keil 升级或第三方工具改过）。\n  当前 : {}\n  备份 : {}\n如确认以当前版本为新的“原版”，加 --force 重新建立备份。",
-                cur_sha,
-                sha256::hex_of(&fs::read(&bak)?)
+                "目标文件与备份不匹配（可能被 Keil 升级或第三方工具改过）。\n  当前 : {}\n  备份 : {}\n如确认以当前版本为新的“原版”，加 --force 重新建立备份。",
+                sha256::hex_of(&cur),
+                sha256::hex_of(old.as_deref().unwrap_or_default())
             )),
             plan,
             stats,
@@ -853,17 +838,6 @@ pub fn apply(
             plan,
             stats,
         ));
-    }
-
-    // (re)create the pristine backup
-    let need_backup = match fs::read(&bak) {
-        Ok(b) => b != base,
-        Err(_) => true,
-    };
-    if need_backup {
-        fs::write(&bak, &base)?;
-        let mut f = fs::File::create(&bak_sha_file)?;
-        writeln!(f, "{}", sha256::hex_of(&base))?;
     }
 
     let mut buf = fixed;
@@ -890,36 +864,33 @@ pub fn apply(
 
     // .rdata / 资源里的窄字节·宽字符界面字面量（窗口标题、停靠窗格名等），白名单逐条改。
     // 与资源槽位重叠的位置一律跳过：那些字节已经由资源层写过，再写一次会互相盖坏。
-    let lit_guard = plan_ranges(&plan);
-    let mut lit_hits = crate::lit::plan(&pe);
-    lit_hits.retain(|h| !overlaps_any(&lit_guard, (h.off, h.off + h.slot)));
-    let mut lit_done = 0usize;
-    for h in &lit_hits {
-        if crate::lit::write_one(&mut buf, h) {
-            lit_done += 1;
-        }
-    }
-    let _ = lit_done;
-
-    // 先就地写；写不进去（µVision 正开着，映像被映射）就走"改名让位"的热替换
-    match fs::OpenOptions::new().write(true).open(target) {
-        Ok(mut f) => {
-            f.write_all(&buf)?;
-            f.flush()?;
-        }
-        Err(_) => {
-            if let Err(e) = write_replacing(target, &buf) {
-                return Ok((
-                    ApplyOutcome::Refused(format!(
-                        "无法写入 {}：{}\n请以管理员身份运行本工具，或先关闭 µVision 再试。",
-                        target.display(),
-                        e
-                    )),
-                    plan,
-                    stats,
+    if !restricted {
+        let lit_guard = plan_ranges(&plan);
+        for h in crate::lit::plan(&pe) {
+            if !overlaps_any(&lit_guard, (h.off, h.off + h.slot))
+                && !crate::lit::write_one(&mut buf, &h)
+            {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "无效的字面量替换范围",
                 ));
             }
         }
+    }
+
+    if !same_build(&buf, base) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "计划改动超出资源和数据节，未写入文件。",
+        ));
+    }
+    if old.as_deref() != Some(base) {
+        check_bytes(target, &cur)?;
+        save_backup(target, base, old.as_deref())?;
+    }
+    check_bytes(target, &cur)?;
+    if cur != buf {
+        write_replacing(target, &buf)?;
     }
 
     Ok((
@@ -933,54 +904,34 @@ pub fn apply(
 }
 
 pub fn revert(target: &Path) -> io::Result<String> {
-    let bak = backup_path(target);
-    let bak_sha_file = backup_sha_path(target);
-    if !bak.exists() {
-        return Ok("没有找到备份文件，无需还原（或者这个 exe 从未被汉化过）。".into());
-    }
-    let data = fs::read(&bak)?;
-    let got = sha256::hex_of(&data);
-    if let Ok(rec) = fs::read_to_string(&bak_sha_file) {
-        let rec = rec.trim();
-        if !rec.is_empty() && rec != got {
-            return Ok(format!(
-                "备份文件校验失败（记录 {}，实际 {}），已中止还原以免写坏文件。",
-                rec,
-                got
-            ));
+    let data = checked_backup(target)?;
+    if !target.try_exists()? {
+        // A missing target has no independent header to check.
+        Pe::from_bytes(data.clone())?;
+    } else {
+        let current = fs::read(target)?;
+        if current == data {
+            return Ok("目标与原版备份一致，无需重复写入。".into());
         }
-    }
-    match fs::OpenOptions::new().write(true).open(target) {
-        Ok(mut f) => {
-            f.write_all(&data)?;
-            f.flush()?;
-            Ok(format!(
-                "已还原为原版（{} 字节，sha256 {}）。备份仍保留，可再次汉化。",
-                data.len(),
-                got
-            ))
+        if !same_build(&current, &data) {
+            return Err(io::Error::new(io::ErrorKind::InvalidData,
+                "目标与备份的文件长度、程序头或代码不一致，可能已升级。为保护当前程序，已中止还原。"));
         }
-        Err(_) => match write_replacing(target, &data) {
-            Ok(()) => Ok(format!(
-                "已还原为原版（{} 字节，sha256 {}）。µVision 正在运行，重开它才会变回英文。",
-                data.len(),
-                got
-            )),
-            Err(e) => Ok(format!(
-                "无法写入 {}：{}\n请以管理员身份运行本工具，或先关闭 µVision 再试。",
-                target.display(),
-                e
-            )),
-        },
+        check_bytes(target, &current)?;
     }
+    write_replacing(target, &data)?;
+    Ok(format!(
+        "已还原为原版（{} 字节，sha256 {}）。备份仍保留，可再次汉化。",
+        data.len(),
+        sha256::hex_of(&data)
+    ))
 }
 
 /// 逐字节比对"已汉化的文件"与"原版备份"，用证据回答"到底有没有动到代码"。
 ///
 /// 判定标准：
 /// 1. 文件长度必须与原版相同（PE 结构、节表、资源目录偏移全部不变）；
-/// 2. 每一个不同的字节都必须落在某个**字符串槽位**内，或者落在 RT_STRING 的
-///    长度前缀 WORD 上（译文变短时必须改写它）；
+/// 2. 仅允许修改计划中的槽位、整块镜像和白名单字面量。独立槽位的长度前缀必须不变。
 /// 3. 每个槽位里的新内容必须能被 UTF-16 正确解码，且等于计划里的中文（或保持原文）。
 pub fn verify(
     target: &Path,
@@ -1001,10 +952,8 @@ pub fn verify(
             ),
         ));
     }
-    let mut cur = fs::read(target)?;
-    let mut orig = fs::read(&bak)?;
-    let mu_n = mu_fix(&mut cur);
-    mu_fix(&mut orig);
+    let cur = fs::read(target)?;
+    let mut orig = checked_backup(target)?;
     let mut s = String::new();
     s.push_str(&format!(
         "{}: {}\n{}: {}\n",
@@ -1031,20 +980,23 @@ pub fn verify(
         orig.len()
     ));
 
+    if !same_build(&cur, &orig) {
+        s.push_str("结论：✗ 不通过，程序头、代码或数据节之外的内容发生变化。\n");
+        return Ok((false, s));
+    }
+    mu_fix(&mut orig);
     let pe = Pe::from_bytes(orig.clone())
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e.to_string()))?;
     let (plan, _) = build_plan(&pe, dict, strict, raw_scan, no_menu, only_str, &[]);
 
-    // 允许改动的区间：字符串槽位 + RT_STRING 长度前缀 + 整块重排块
-    let mut ranges: Vec<(usize, usize, u8)> = Vec::with_capacity(plan.hits.len() * 2 + plan.blocks.len());
+    // 独立槽位的 WORD 长度前缀不允许改动，整块重排时则逐字节比对镜像。
+    let mut ranges: Vec<(usize, usize, u8)> =
+        Vec::with_capacity(plan.hits.len() * 2 + plan.blocks.len());
     for h in &plan.hits {
         if h.in_block {
             continue;
         }
         ranges.push((h.off, h.off + h.units * 2, 0)); // 0 = 槽位
-        if let Some(p) = h.prefix_off {
-            ranges.push((p, p + 2, 1)); // 1 = 长度前缀
-        }
     }
     for b in &plan.blocks {
         ranges.push((b.off, b.off + b.size, 2)); // 2 = 整块重排块
@@ -1052,7 +1004,21 @@ pub fn verify(
     let lit_guard = plan_ranges(&plan);
     let mut lit_hits = crate::lit::plan(&pe);
     lit_hits.retain(|h| !overlaps_any(&lit_guard, (h.off, h.off + h.slot)));
+    let mut expected_literals = orig.clone();
     for h in &lit_hits {
+        if !crate::lit::write_one(&mut expected_literals, h) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "无效的字面量替换范围",
+            ));
+        }
+        let slot = h.off..h.off + h.slot;
+        if cur[slot.clone()] != expected_literals[slot.clone()] && cur[slot.clone()] != orig[slot] {
+            return Ok((
+                false,
+                format!("字面量与替换计划不匹配，偏移 0x{:X}。\n", h.off),
+            ));
+        }
         ranges.push((h.off, h.off + h.slot, 3)); // 3 = 字面量白名单命中的字节
     }
     // 整块镜像必须逐字节一致
@@ -1076,7 +1042,9 @@ pub fn verify(
                     return false;
                 }
                 let abs = b.off + i;
-                !lit_hits.iter().any(|h| abs >= h.off && abs < h.off + h.slot)
+                !lit_hits
+                    .iter()
+                    .any(|h| abs >= h.off && abs < h.off + h.slot)
             })
             .count();
         block_diff_bytes += diff;
@@ -1103,8 +1071,7 @@ pub fn verify(
         }
     };
 
-    let (mut diff_slot, mut diff_prefix, mut diff_outside, mut diff_lit) =
-        (0usize, 0usize, 0usize, 0usize);
+    let (mut diff_slot, mut diff_outside, mut diff_lit) = (0usize, 0usize, 0usize);
     let mut outside_at: Vec<usize> = Vec::new();
     for i in 0..cur.len() {
         if cur[i] == orig[i] {
@@ -1112,7 +1079,6 @@ pub fn verify(
         }
         match which_range(i) {
             Some(0) => diff_slot += 1,
-            Some(1) => diff_prefix += 1,
             Some(3) => diff_lit += 1,
             Some(_) => diff_slot += 1, // 整块重排块内部：已在上面逐字节核对
             None => {
@@ -1174,19 +1140,18 @@ pub fn verify(
         pad("结构核对", 10),
         cur.len(),
         orig.len(),
-        if ok { "✓ 等长，PE 头 / 节表 / 资源目录全部未变" } else { "✗" }
+        if ok {
+            "✓ 等长，PE 头 / 节表 / 资源目录全部未变"
+        } else {
+            "✗"
+        }
     ));
+    s.push_str(&format!("{}: {}\n", pad("计划替换", 10), plan.hits.len()));
     s.push_str(&format!(
-        "{}: {}\n",
-        pad("计划替换", 10),
-        plan.hits.len()
-    ));
-    s.push_str(&format!(
-        "{}: {}\n  ├─ 字符串槽位内 {} 字节  ✓\n  ├─ 字符串长度前缀 {} 字节  ✓（译文变短时必需）\n  ├─ .rdata 字面量 {} 字节（{} 条白名单）\n  └─ 槽位以外 {} 字节  {}\n",
+        "{}: {}\n  ├─ 字符串槽位内 {} 字节  ✓\n  ├─ .rdata 字面量 {} 字节（{} 条白名单）\n  └─ 槽位以外 {} 字节  {}\n",
         pad("改动字节", 10),
-        diff_slot + diff_prefix + diff_outside + diff_lit,
+        diff_slot + diff_outside + diff_lit,
         diff_slot,
-        diff_prefix,
         diff_lit,
         lit_hits.len(),
         diff_outside,
@@ -1232,7 +1197,7 @@ pub fn verify(
         "\n{}：{}\n",
         pad("结论", 10),
         if ok {
-            "✓ 只替换了界面字符串，代码、资源结构、文件长度均未改动，原有功能不受影响"
+            "✓ 改动符合界面字符串替换计划，文件长度及代码段保持不变"
         } else {
             "✗ 不通过，请 revert 还原后重新排查"
         }
@@ -1268,7 +1233,7 @@ pub fn status(target: &Path) -> io::Result<String> {
         cur
     ));
     if bak.exists() {
-        let bs = file_sha(&bak)?;
+        let bs = sha256::hex_of(&checked_backup(target)?);
         s.push_str(&format!(
             "{}: {}\n{}: {}\n",
             crate::out::pad("备份文件", lw),
@@ -1283,7 +1248,7 @@ pub fn status(target: &Path) -> io::Result<String> {
             ));
         } else {
             s.push_str(&format!(
-                "{}: 已汉化（可 revert 还原为上面这个原版）\n",
+                "{}: 与备份不同，请执行 verify 核对改动范围\n",
                 crate::out::pad("当前状态", lw)
             ));
         }
@@ -1399,5 +1364,259 @@ pub fn check_dict(pe: &Pe, dict: &Dict) -> (usize, Vec<String>) {
     (hit, miss)
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
+    struct Fixture(PathBuf);
 
+    impl Fixture {
+        fn new() -> Self {
+            static SEQ: AtomicUsize = AtomicUsize::new(0);
+            let dir = std::env::temp_dir().join(format!(
+                "keil-toolbox-test-{}-{}",
+                std::process::id(),
+                SEQ.fetch_add(1, Ordering::Relaxed),
+            ));
+            fs::create_dir(&dir).unwrap();
+            Self(dir.join("UV4.exe"))
+        }
+
+        fn apply(&self, dry_run: bool) -> io::Result<(ApplyOutcome, Plan, res::Stats)> {
+            apply(
+                &self.0,
+                &Dict::parse(crate::EMBEDDED_DICT),
+                dry_run,
+                false,
+                true,
+                false,
+                false,
+                false,
+                &[],
+                &[],
+            )
+        }
+
+        fn verify(&self) -> io::Result<(bool, String)> {
+            verify(
+                &self.0,
+                &Dict::parse(crate::EMBEDDED_DICT),
+                true,
+                false,
+                false,
+                false,
+            )
+        }
+    }
+
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            for path in [&self.0, &backup_path(&self.0), &backup_sha_path(&self.0)] {
+                let _ = fs::remove_file(path);
+            }
+            let _ = fs::remove_dir(self.0.parent().unwrap());
+        }
+    }
+
+    // Minimal non-executable PE-shaped fixture with a single MENU resource.
+    fn menu_image() -> Vec<u8> {
+        let mut data = vec![0u8; 512];
+        data[60] = 64;
+        data[64..68].copy_from_slice(b"PE\0\0");
+        data[70] = 1;
+        data[88..93].copy_from_slice(b".rsrc");
+        data[100..104].copy_from_slice(&0x1000u32.to_le_bytes());
+        data[104..108].copy_from_slice(&256u32.to_le_bytes());
+        data[108..112].copy_from_slice(&256u32.to_le_bytes());
+        data[270] = 1;
+        data[272] = 4;
+        data[276] = 24;
+        data[280..284].copy_from_slice(&0x1028u32.to_le_bytes());
+        let mut menu = vec![0u16, 0];
+        for (i, label) in [
+            "&File",
+            "&Help",
+            "&Debug",
+            "Tr&anslate File",
+            "Tr&anslate File",
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            menu.push(if i == 4 { 0x80 } else { 0 });
+            menu.push(65 + i as u16);
+            menu.extend(label.encode_utf16());
+            menu.push(0);
+        }
+        let raw: Vec<u8> = menu.into_iter().flat_map(u16::to_le_bytes).collect();
+        data[284..288].copy_from_slice(&(raw.len() as u32).to_le_bytes());
+        data[296..296 + raw.len()].copy_from_slice(&raw);
+        data
+    }
+
+    #[test]
+    fn dry_run_apply_verify_reapply_and_revert() {
+        let fixture = Fixture::new();
+        let original = menu_image();
+        fs::write(&fixture.0, &original).unwrap();
+        fixture.apply(true).unwrap();
+        assert!(!backup_path(&fixture.0).exists());
+        assert!(!backup_sha_path(&fixture.0).exists());
+        assert_eq!(fs::read(&fixture.0).unwrap(), original);
+
+        let (outcome, plan, stats) = fixture.apply(false).unwrap();
+        assert!(matches!(outcome, ApplyOutcome::Patched { hits: 5, .. }));
+        assert_eq!(stats.menu_ok, 1);
+        assert_eq!(
+            plan.hits
+                .iter()
+                .filter(|h| h.replacement == "编译文件(&A)")
+                .count(),
+            2
+        );
+        let translated = fs::read(&fixture.0).unwrap();
+        assert_eq!(translated.len(), original.len());
+        assert_ne!(translated, original);
+        assert_eq!(checked_backup(&fixture.0).unwrap(), original);
+        assert!(fixture.verify().unwrap().0);
+        assert!(matches!(
+            fixture.apply(false).unwrap().0,
+            ApplyOutcome::Patched { .. }
+        ));
+        assert_eq!(fs::read(&fixture.0).unwrap(), translated);
+
+        // Previous releases stored a one-line digest, accept CRLF and uppercase.
+        fs::write(
+            backup_sha_path(&fixture.0),
+            format!("{}\r\n", sha256::hex_of(&original).to_uppercase()),
+        )
+        .unwrap();
+        revert(&fixture.0).unwrap();
+        assert_eq!(fs::read(&fixture.0).unwrap(), original);
+    }
+
+    #[test]
+    fn missing_or_bad_digest_does_not_change_target() {
+        let fixture = Fixture::new();
+        let image = menu_image();
+        fs::write(&fixture.0, &image).unwrap();
+        assert!(revert(&fixture.0).is_err());
+        fs::write(backup_path(&fixture.0), &image).unwrap();
+        assert!(revert(&fixture.0).is_err());
+        for bad in ["", "invalid", &"0".repeat(64)] {
+            fs::write(backup_sha_path(&fixture.0), bad).unwrap();
+            assert!(fixture.apply(false).is_err());
+            assert!(fixture.verify().is_err());
+            assert!(revert(&fixture.0).is_err());
+            assert_eq!(fs::read(&fixture.0).unwrap(), image);
+        }
+    }
+
+    #[test]
+    fn different_build_or_size_cannot_be_overwritten_by_stale_backup() {
+        let fixture = Fixture::new();
+        fs::write(&fixture.0, menu_image()).unwrap();
+        fixture.apply(false).unwrap();
+        let mut changed = fs::read(&fixture.0).unwrap();
+        changed[72] ^= 1; // timestamp
+        fs::write(&fixture.0, &changed).unwrap();
+        assert!(!fixture.verify().unwrap().0);
+        assert!(matches!(
+            fixture.apply(false).unwrap().0,
+            ApplyOutcome::Refused(_)
+        ));
+        assert!(revert(&fixture.0).is_err());
+        assert_eq!(fs::read(&fixture.0).unwrap(), changed);
+        changed[72] ^= 1;
+        changed.push(42);
+        fs::write(&fixture.0, &changed).unwrap();
+        assert!(revert(&fixture.0).is_err());
+        assert_eq!(fs::read(&fixture.0).unwrap(), changed);
+    }
+
+    #[test]
+    fn verify_detects_menu_id_changes() {
+        let fixture = Fixture::new();
+        fs::write(&fixture.0, menu_image()).unwrap();
+        fixture.apply(false).unwrap();
+        let mut changed = fs::read(&fixture.0).unwrap();
+        changed[302] ^= 1; // first command ID, immediately before the caption
+        fs::write(&fixture.0, changed).unwrap();
+        assert!(!fixture.verify().unwrap().0);
+    }
+
+    #[test]
+    fn one_offset_does_not_change_other_slots_or_product_names() {
+        let fixture = Fixture::new();
+        let mut image = menu_image();
+        let name: Vec<u8> = "µVision"
+            .encode_utf16()
+            .flat_map(u16::to_le_bytes)
+            .collect();
+        image[480..480 + name.len()].copy_from_slice(&name);
+        fs::write(&fixture.0, &image).unwrap();
+        let (outcome, _, _) = apply(
+            &fixture.0,
+            &Dict::parse(crate::EMBEDDED_DICT),
+            false,
+            false,
+            true,
+            false,
+            false,
+            false,
+            &[304],
+            &[],
+        )
+        .unwrap();
+        assert!(matches!(outcome, ApplyOutcome::Patched { hits: 1, .. }));
+        let changed = fs::read(&fixture.0).unwrap();
+        assert_eq!(changed[..304], image[..304]);
+        assert_ne!(changed[304..314], image[304..314]);
+        assert_eq!(changed[314..], image[314..]);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn locked_target_is_untouched_when_restore_fails() {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        let fixture = Fixture::new();
+        fs::write(&fixture.0, menu_image()).unwrap();
+        fixture.apply(false).unwrap();
+        let before = fs::read(&fixture.0).unwrap();
+        let lock = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(&fixture.0)
+            .unwrap();
+        assert!(revert(&fixture.0).is_err());
+        assert_eq!(fs::read(&fixture.0).unwrap(), before);
+        drop(lock);
+        revert(&fixture.0).unwrap();
+        assert_eq!(fs::read(&fixture.0).unwrap(), menu_image());
+    }
+
+    #[test]
+    #[ignore = "requires KEIL_TEST_ORIGINAL pointing to a local original UV4 binary"]
+    fn local_uv4_round_trip() {
+        let fixture = Fixture::new();
+        fs::copy(std::env::var_os("KEIL_TEST_ORIGINAL").unwrap(), &fixture.0).unwrap();
+        let hash = file_sha(&fixture.0).unwrap();
+        let (outcome, plan, stats) = fixture.apply(false).unwrap();
+        assert!(matches!(outcome, ApplyOutcome::Patched { .. }));
+        assert!(stats.menu_ok > 0);
+        eprintln!("{stats:?}, hits = {}", plan.hits.len());
+        let (ok, report) = fixture.verify().unwrap();
+        assert!(ok, "{report}");
+        let localized = file_sha(&fixture.0).unwrap();
+        assert_ne!(hash, localized);
+        assert!(matches!(
+            fixture.apply(false).unwrap().0,
+            ApplyOutcome::Patched { .. }
+        ));
+        assert_eq!(file_sha(&fixture.0).unwrap(), localized);
+        revert(&fixture.0).unwrap();
+        assert_eq!(file_sha(&fixture.0).unwrap(), hash);
+    }
+}
