@@ -51,8 +51,8 @@
           <p class="subtitle">µVision 5 汉化与工程自动化</p>
           <p class="summary">把菜单和对话框换成中文，随时从备份还原。也可以单独接入 MCP，让 AI 客户端读取 STM32 工程、分析编译错误，查看 Flash 和 RAM 余量。</p>
           <div class="actions">
-            <a class="primary" href="https://github.com/HMJLT/keil5-toolbox/releases/download/v2.2.2/Keil5Toolbox.exe">
-              <svg aria-hidden="true"><use href="#download-icon"/></svg>下载 Windows 版 <span>v2.2.2</span>
+            <a class="primary" href="https://github.com/HMJLT/keil5-toolbox/releases/download/v2.2.3/Keil5Toolbox.exe">
+              <svg aria-hidden="true"><use href="#download-icon"/></svg>下载 Windows 版 <span>v2.2.3</span>
             </a>
             <a class="jump" href="#integrate">接入 MCP <span aria-hidden="true">↓</span></a>
           </div>
@@ -91,8 +91,8 @@
           <h2>下载后，先核对文件</h2>
           <p>将这两个文件保存在同一目录。在该目录打开 PowerShell，运行校验命令。结果一致后再双击启动工具箱。</p>
           <ul class="files">
-            <li><a href="https://github.com/HMJLT/keil5-toolbox/releases/download/v2.2.2/Keil5Toolbox.exe"><svg aria-hidden="true"><use href="#download-icon"/></svg>Keil5Toolbox.exe</a></li>
-            <li><a href="https://github.com/HMJLT/keil5-toolbox/releases/download/v2.2.2/Keil5Toolbox.exe.sha256"><svg aria-hidden="true"><use href="#download-icon"/></svg>Keil5Toolbox.exe.sha256</a></li>
+            <li><a href="https://github.com/HMJLT/keil5-toolbox/releases/download/v2.2.3/Keil5Toolbox.exe"><svg aria-hidden="true"><use href="#download-icon"/></svg>Keil5Toolbox.exe</a></li>
+            <li><a href="https://github.com/HMJLT/keil5-toolbox/releases/download/v2.2.3/Keil5Toolbox.exe.sha256"><svg aria-hidden="true"><use href="#download-icon"/></svg>Keil5Toolbox.exe.sha256</a></li>
           </ul>
           <p class="meta"><a href="https://github.com/HMJLT/keil5-toolbox/releases"><img src="https://img.shields.io/github/downloads/HMJLT/keil5-toolbox/total?style=flat-square&amp;label=downloads" alt="GitHub Release 累计下载量" loading="lazy"></a></p>
         </div>
@@ -234,7 +234,6 @@ if ($actual -ne $expected) {
             <tr><th scope="row"><code>keil_errors</code></th><td>编译</td><td>按文件、行号和错误码解析编译日志。</td></tr>
             <tr><th scope="row"><code>keil_explain</code></th><td>编译</td><td>查询编译器或链接器错误码，获取排查建议。</td></tr>
             <tr><th scope="row"><code>keil_sread</code></th><td>源码</td><td>按行号读取源码片段。</td></tr>
-            <tr><th scope="row"><code>keil_sedit</code></th><td>源码</td><td>按行替换源码，先备份原始字节。无法无损写回时中止。</td></tr>
             <tr><th scope="row"><code>keil_ssearch</code></th><td>源码</td><td>在工程源文件中查找关键字。</td></tr>
             <tr><th scope="row"><code>keil_flash</code></th><td>烧录与调试</td><td>烧录固件，需显式传入布尔值 <code>confirm: true</code>。仅凭擦除成功无法确认烧录完成。</td></tr>
             <tr><th scope="row"><code>keil_open</code></th><td>烧录与调试</td><td>在 µVision 窗口打开工程。</td></tr>
@@ -245,6 +244,7 @@ if ($actual -ne $expected) {
             <tr><th scope="row"><code>keil_modules</code></th><td>分析</td><td>分析头文件引用、循环依赖和孤立头文件。</td></tr>
             <tr><th scope="row"><code>keil_map</code></th><td>分析</td><td>解析 armlink map，按模块查看代码和数据占用。</td></tr>
             <tr><th scope="row"><code>keil_audit</code></th><td>分析</td><td>按文件和警告类型汇总构建日志。</td></tr>
+            <tr><th scope="row"><code>keil_review</code></th><td>分析</td><td>只读静态复查：越界拷贝、条件赋值、中断内阻塞调用、动态内存、头文件保护、遗留标记。</td></tr>
           </tbody>
         </table>
         <p id="empty" hidden>没有匹配的工具。请换个关键词，或点「重置」查看全部工具。</p>
@@ -269,12 +269,13 @@ if ($actual -ne $expected) {
         <div>
           <h2>技术规格与源码</h2>
           <p>独立开源项目。工具箱不包含 µVision、编译器、器件包或调试器驱动，相关功能需自行配置对应环境。</p>
-          <a class="jump" href="https://github.com/HMJLT/keil5-toolbox/releases/tag/v2.2.2">v2.2.2 发行说明 <svg aria-hidden="true"><use href="#external"/></svg></a>
+          <a class="jump" href="https://github.com/HMJLT/keil5-toolbox/releases/tag/v2.2.3">v2.2.3 发行说明 <svg aria-hidden="true"><use href="#external"/></svg></a>
         </div>
         <dl class="pairs">
           <dt>平台</dt><dd>Windows 10 / 11 x64，单个可执行文件</dd>
           <dt>实现</dt><dd>Rust 2021、Win32，无第三方 crate</dd>
           <dt>接入方式</dt><dd>Model Context Protocol，支持 stdio 和本机 HTTP</dd>
+          <dt>工具边界</dt><dd>只读取工程与源码，不写入、不改源码；构建产物与烧录由 µVision 工具链产生。</dd>
           <dt>许可证</dt><dd><a href="https://github.com/HMJLT/keil5-toolbox/blob/main/LICENSE">MIT</a>，MCP 层基于 <a href="https://github.com/ZMC1011/dsh-keil-mcp">dsh-keil-mcp</a> 改写。</dd>
         </dl>
       </section>

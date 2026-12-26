@@ -7,7 +7,7 @@
 <p>Keil µVision 5 界面本地化与 STM32 工具链自动化，单个 Windows 可执行文件。</p>
 
 <p>
-<a href="https://github.com/HMJLT/keil5-toolbox/releases/latest"><img src="https://img.shields.io/badge/release-v2.2.2-0A84FF?style=flat-square" alt="Release"></a>
+<a href="https://github.com/HMJLT/keil5-toolbox/releases/latest"><img src="https://img.shields.io/badge/release-v2.2.3-0A84FF?style=flat-square" alt="Release"></a>
 <img src="https://img.shields.io/github/downloads/HMJLT/keil5-toolbox/total?style=flat-square&label=downloads" alt="Downloads">
 <img src="https://img.shields.io/badge/Rust-2021-000000?style=flat-square&logo=rust&logoColor=white" alt="Rust">
 <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square&logo=windows&logoColor=white" alt="Windows">
@@ -27,11 +27,11 @@
 Keil5 Toolbox 处理 µVision 5 工程开发中的两项独立需求：
 
 1. **界面本地化** —— 将 `UV4.exe` 内的菜单、右键菜单、对话框与字符串表替换为中文，采用等长字节覆盖，不修改 PE 结构，可完整还原。
-2. **工具链自动化** —— 以 [Model Context Protocol](https://modelcontextprotocol.io/) 服务形式暴露 20 个工具，使 AI 客户端可以解析工程、编译、读取并解释错误、修改源码、烧录与调试，并输出 Flash/RAM 占用、模块依赖、链接映射等工程分析结果。
+2. **工具链自动化** —— 以 [Model Context Protocol](https://modelcontextprotocol.io/) 服务形式暴露 20 个工具，使 AI 客户端可以解析工程、编译、读取并解释错误、静态复查源码、烧录与调试，并输出 Flash/RAM 占用、模块依赖、链接映射等工程分析结果。工具链全程只读：不写入工程文件，也不修改任何源码。
 
 程序为单文件 Rust 实现，无第三方 crate、无运行时依赖，不释放脚本或子进程解释器。
 
-**已核验数据**：汉化命中 3,092 条资源字符串（菜单 40/40、对话框 241/246、字符串表 259/259）；`verify` 逐字节比对结果为槽位外改动 0 字节，目标文件长度 12,765,464 字节保持不变；产物 725,504 字节。
+**已核验数据**：汉化命中 3,092 条资源字符串（菜单 40/40、对话框 241/246、字符串表 259/259）；`verify` 逐字节比对结果为槽位外改动 0 字节，目标文件长度 12,765,464 字节保持不变；产物 747,520 字节。
 
 ---
 
@@ -68,9 +68,12 @@ Keil5 Toolbox 处理 µVision 5 工程开发中的两项独立需求：
 | 功能 | 输出 |
 | --- | --- |
 | 内存余量 | 读取 `IRAM`/`IROM` 计算芯片容量，与链接结果比对给出百分比 |
-| 模块依赖 | 扫描 `#include` 生成引用图，标记循环依赖与孤立头文件 |
+| 模块依赖 | 扫描 `#include` 生成引用图，标记循环依赖、孤立头文件与引用后找不到的头文件 |
 | 链接映射 | 解析 armlink map 双表结构，输出模块级 Code/RO/RW/ZI 排行 |
-| 编译审查 | 警告按类型与文件聚合，给出收敛优先级 |
+| 编译审查 | 错误与警告分别按类型、文件聚合，标出首条错误与收敛优先级 |
+| 静态复查 | 按规则扫描源码，报告越界拷贝、条件赋值、中断内阻塞调用、动态内存、头文件保护缺失、遗留标记 |
+
+静态复查只读取文件并输出报告，不提供写回接口；源码的修改由开发者或客户端完成。
 
 ### MCP 接口
 
@@ -103,7 +106,7 @@ POST http://127.0.0.1:8787/mcp    JSON-RPC 端点
 
 接入后可按任务粒度下达指令，例如：
 
-> 读取 `main.c` 第 30 行，将常量 100 改为 200，编译；若报错则依据诊断修复并重新编译，最后烧录。
+> 编译当前工程，按文件归类错误；读取报错行及其上下文，给出修改方案；改完重新编译，通过后再烧录。
 
 ---
 
@@ -153,7 +156,6 @@ keil5-toolbox check                    自检
 | 工具 | 说明 |
 | --- | --- |
 | `keil_sread` | 按区间读取源码，带行号 |
-| `keil_sedit` | 按行替换，写入前自动备份 |
 | `keil_ssearch` | 工程全文检索 |
 
 ### 烧录与调试 · FLASH & DEBUG
@@ -173,7 +175,8 @@ keil5-toolbox check                    自检
 | `keil_memory` | 计算 Flash 与 RAM 占用、余量与百分比 |
 | `keil_modules` | 生成 `#include` 依赖图，标记循环依赖与孤立头文件 |
 | `keil_map` | 解析链接 map，输出模块级段占用排行 |
-| `keil_audit` | 聚合编译警告，给出收敛优先级 |
+| `keil_audit` | 按错误 / 警告类型与文件聚合，给出首条错误与收敛优先级 |
+| `keil_review` | 只读静态复查：越界拷贝、条件赋值、中断内阻塞调用、动态内存、头文件保护、遗留标记 |
 
 ---
 
@@ -245,7 +248,7 @@ cargo build --release
 - 界面：应用后启动 UV4，窗口标题正常，未出现 `The top level menu already exists`，顶层菜单与右键菜单均为中文
 - MCP：`GET /` 返回 200；`POST /mcp` 的 `tools/list` 返回 20 个工具；端口改至 9090 后服务随之迁移
 - 工具链：对真实 RoboMaster 工程执行编译、烧录与调试；`keil_memory` 输出 Flash 89.4 KB / 1.00 MB、RAM 58.1 KB / 192 KB，与 Keil 构建输出一致
-- 产物：725,504 字节，SHA-256 `414214547512DB8B33B9F110CCE1BFC8CF0F12599B62A955E9A38058EB271DA4`
+- 产物：747,520 字节，SHA-256 `0560EFB082DB15C2D89E8C11022211050A27C9200DC2CD9C67539C0A66424852`
 
 ---
 

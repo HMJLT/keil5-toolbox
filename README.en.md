@@ -91,12 +91,13 @@ Send JSON-RPC requests to `POST http://127.0.0.1:8787/mcp` with `Content-Type: a
 | Inspect resource use and dependencies | `keil_memory`, `keil_modules`, `keil_map` |
 | Build and clean | `keil_build`, `keil_rebuild`, `keil_clean` |
 | Review compiler and linker output | `keil_errors`, `keil_explain`, `keil_last_log`, `keil_audit` |
-| Read, search and edit sources | `keil_sread`, `keil_ssearch`, `keil_sedit` |
+| Read and search sources | `keil_sread`, `keil_ssearch` |
+| Static review | `keil_review` |
 | Launch µVision and operate a target | `keil_open`, `keil_debug`, `keil_flash` |
 
 **Grant access only to trusted clients.** Tools run with your Windows permissions. `KEIL_PROJECT` sets a default path and imposes no filesystem boundary. The HTTP listener binds to loopback and has no client authentication. Other local processes can call it. Stop it when idle and avoid forwarding the port.
 
-Source edits save a copy under `.keil-mcp-backups` beside the source file. Builds can run project hooks, cleaning removes intermediates, and debug scripts can affect connected hardware. Require approval in your client before invoking these tools.
+No tool writes project files or source code. Builds and rebuilds produce the artefacts the toolchain normally writes, cleaning removes intermediates, and debug scripts can affect connected hardware. Require approval in your client before invoking those tools.
 
 `keil_flash` requires the JSON boolean `"confirm": true`. The client supplies this argument. Toolbox does not prompt a human again. Verify the project, target and attached board **before** authorizing the call. Success requires a zero exit code and programming followed by verification in the current run’s log.
 

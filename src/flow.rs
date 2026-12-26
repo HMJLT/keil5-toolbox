@@ -471,6 +471,9 @@ pub fn tool_modules(a: &J) -> Result<String, String> {
 
     let mut edges: Vec<(String, String)> = Vec::new();
     let mut refcnt: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    let mut missing: Vec<(String, usize, String)> = Vec::new();
+    let mut seen_missing: Vec<String> = Vec::new();
+    let all_hdr = index_headers(&base);
     let mut scanned = 0usize;
     for f in &files {
         let txt = match std::fs::read(f) {
@@ -479,7 +482,7 @@ pub fn tool_modules(a: &J) -> Result<String, String> {
         };
         scanned += 1;
         let me = f.file_name().and_then(|x| x.to_str()).unwrap_or("").to_string();
-        for line in txt.lines() {
+        for (n, line) in txt.lines().enumerate() {
             let l = line.trim_start();
             if !l.starts_with("#include") {
                 continue;
@@ -492,15 +495,24 @@ pub fn tool_modules(a: &J) -> Result<String, String> {
                 _ => continue,
             };
             let key = q.rsplit('/').next().unwrap_or(q).to_ascii_lowercase();
-            if let Some(target) = disk.get(&key) {
-                let tn = target
-                    .file_name()
-                    .and_then(|x| x.to_str())
-                    .unwrap_or("")
-                    .to_string();
-                if tn.to_ascii_lowercase() != me.to_ascii_lowercase() {
-                    edges.push((me.clone(), tn.clone()));
-                    *refcnt.entry(tn).or_insert(0) += 1;
+            let target = disk.get(&key).or_else(|| all_hdr.get(&key));
+            match target {
+                Some(target) => {
+                    let tn = target
+                        .file_name()
+                        .and_then(|x| x.to_str())
+                        .unwrap_or("")
+                        .to_string();
+                    if tn.to_ascii_lowercase() != me.to_ascii_lowercase() {
+                        edges.push((me.clone(), tn.clone()));
+                        *refcnt.entry(tn).or_insert(0) += 1;
+                    }
+                }
+                None => {
+                    if !seen_missing.iter().any(|x| x.eq_ignore_ascii_case(&key)) {
+                        seen_missing.push(key.clone());
+                        missing.push((me.clone(), n + 1, q.to_string()));
+                    }
                 }
             }
         }
@@ -570,7 +582,53 @@ pub fn tool_modules(a: &J) -> Result<String, String> {
     if orphan.len() > 10 {
         o.push(format!("  ...（其余 {} 个省略）", orphan.len() - 10));
     }
+    o.push(String::new());
+    o.push(format!(
+        "【引用了但找不到的头文件】{} 个（按工程目录递归索引判断，不含编译器的系统包含路径）",
+        missing.len()
+    ));
+    for (f, n, q) in missing.iter().take(15) {
+        o.push(format!("  {}:{}  {}", f, n, q));
+    }
+    if missing.len() > 15 {
+        o.push(format!("  ...（其余 {} 个省略）", missing.len() - 15));
+    }
     Ok(o.join("\n"))
+}
+
+/// 递归索引工程目录下的 .h/.hpp，用于判断引用的头文件是否真的缺失。
+fn index_headers(root: &Path) -> std::collections::HashMap<String, PathBuf> {
+    let mut m: std::collections::HashMap<String, PathBuf> = std::collections::HashMap::new();
+    let mut stack: Vec<(PathBuf, usize)> = vec![(root.to_path_buf(), 0)];
+    let mut seen = 0usize;
+    while let Some((d, depth)) = stack.pop() {
+        if depth > 8 || seen > 8000 {
+            continue;
+        }
+        let rd = match std::fs::read_dir(&d) {
+            Ok(v) => v,
+            Err(_) => continue,
+        };
+        for e in rd.flatten() {
+            let q = e.path();
+            seen += 1;
+            if q.is_dir() {
+                stack.push((q, depth + 1));
+                continue;
+            }
+            let ext = q
+                .extension()
+                .and_then(|x| x.to_str())
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            if ext == "h" || ext == "hpp" {
+                if let Some(n) = q.file_name().and_then(|x| x.to_str()) {
+                    m.entry(n.to_ascii_lowercase()).or_insert(q);
+                }
+            }
+        }
+    }
+    m
 }
 
 // ---------- 4. map 占用排行 ----------
@@ -743,49 +801,55 @@ pub fn tool_audit(a: &J) -> Result<String, String> {
     let info = parse_log(&text);
 
     let mut codes: Vec<(String, usize, String)> = Vec::new();
-    let mut files: Vec<(String, usize)> = Vec::new();
+    let mut ecodes: Vec<(String, usize, String)> = Vec::new();
+    let mut files: Vec<(String, usize, usize)> = Vec::new();
+    let mut first: Option<(String, i64, String, String)> = None;
     for d in &info.diags {
-        if !d.sev.to_ascii_lowercase().starts_with('w') {
-            continue;
-        }
+        let is_err = !d.sev.to_ascii_lowercase().starts_with('w');
         let key = if d.code.trim().is_empty() {
             d.msg.chars().take(28).collect::<String>()
         } else {
             d.code.trim().to_string()
         };
-        let mut hit = false;
-        for r in codes.iter_mut() {
-            if r.0 == key {
-                r.1 += 1;
-                hit = true;
-                break;
-            }
-        }
-        if !hit {
-            codes.push((key, 1, d.msg.clone()));
+        bump(if is_err { &mut ecodes } else { &mut codes }, key, &d.msg);
+        if is_err && first.is_none() {
+            first = Some((d.file.clone(), d.line, d.code.clone(), d.msg.clone()));
         }
         let f = d.file.trim().to_string();
         if f.is_empty() {
             continue;
         }
-        let mut hit2 = false;
-        for r in files.iter_mut() {
-            if r.0 == f {
-                r.1 += 1;
-                hit2 = true;
-                break;
+        match files.iter_mut().find(|r| r.0 == f) {
+            Some(r) => {
+                if is_err {
+                    r.1 += 1
+                } else {
+                    r.2 += 1
+                }
             }
-        }
-        if !hit2 {
-            files.push((f, 1));
+            None => files.push((f, usize::from(is_err), usize::from(!is_err))),
         }
     }
     codes.sort_by(|x, y| y.1.cmp(&x.1));
-    files.sort_by(|x, y| y.1.cmp(&x.1));
+    ecodes.sort_by(|x, y| y.1.cmp(&x.1));
+    files.sort_by(|x, y| (y.1 + y.2).cmp(&(x.1 + x.2)));
 
     let mut o: Vec<String> = Vec::new();
     o.push(format!("日志   : {}", from));
     o.push(format!("结果   : {} 个错误 / {} 个警告", info.errors, info.warnings));
+    o.push(String::new());
+    o.push("【错误类型】Top 10".to_string());
+    if ecodes.is_empty() {
+        o.push("  没有编译错误".to_string());
+    }
+    for (k, c, m) in ecodes.iter().take(10) {
+        let mm: String = m.chars().take(52).collect();
+        o.push(format!("  {:<10} ×{:<3} {}", k, c, mm));
+    }
+    if let Some((f, l, code, m)) = &first {
+        let mm: String = m.chars().take(60).collect();
+        o.push(format!("  首条：{}({}) {} {}", f, l, code, mm));
+    }
     o.push(String::new());
     o.push("【警告类型】Top 10".to_string());
     if codes.is_empty() {
@@ -796,20 +860,401 @@ pub fn tool_audit(a: &J) -> Result<String, String> {
         o.push(format!("  {:<10} ×{:<3} {}", k, c, mm));
     }
     o.push(String::new());
-    o.push(format!("【文件热点】{} 个文件有警告，Top 10", files.len()));
-    for (f, c) in files.iter().take(10) {
-        o.push(format!("  ×{:<3} {}", c, f));
+    o.push(format!("【文件热点】{} 个文件有诊断，Top 10", files.len()));
+    for (f, e, w) in files.iter().take(10) {
+        o.push(format!("  错误 {:<3} 警告 {:<3} {}", e, w, f));
     }
     o.push(String::new());
     if info.errors > 0 {
-        o.push("【结论】还有编译错误，先修错误；用 keil_errors 看逐条定位".to_string());
+        o.push("【结论】编译未通过：先用 keil_errors 逐条定位、keil_explain 查错误码，错误清零后再收敛警告".to_string());
     } else if info.warnings > 0 {
         o.push(format!(
-            "【结论】编译通过，但有 {} 个警告。建议从量最多的类型开始收敛（未使用变量/隐式声明最常见）",
+            "【结论】编译通过，有 {} 个警告。先处理量最多的类型（未使用变量/隐式声明最常见），再用 keil_review 做一次静态复查",
             info.warnings
         ));
     } else {
-        o.push("【结论】零错误零警告".to_string());
+        o.push("【结论】零错误零警告，可再用 keil_review 做静态复查".to_string());
     }
     Ok(o.join("\n"))
+}
+
+fn bump(list: &mut Vec<(String, usize, String)>, key: String, msg: &str) {
+    if let Some(r) = list.iter_mut().find(|r| r.0 == key) {
+        r.1 += 1;
+    } else {
+        list.push((key, 1, msg.to_string()));
+    }
+}
+
+// ---------- 6. 只读静态复查 ----------
+
+#[derive(Clone)]
+struct Finding {
+    sev: u8, // 2 严重 / 1 警告 / 0 提示
+    rule: &'static str,
+    line: usize,
+    code: String,
+}
+
+fn sev_tag(s: u8) -> &'static str {
+    match s {
+        2 => "严重",
+        1 => "警告",
+        _ => "提示",
+    }
+}
+
+/// 去掉行注释，跳过字符串与字符字面量里的 `//`。
+fn code_part(line: &str) -> &str {
+    let b = line.as_bytes();
+    let mut i = 0;
+    let mut quote: Option<u8> = None;
+    while i + 1 < b.len() {
+        let c = b[i];
+        if let Some(q) = quote {
+            if c == b'\\' {
+                i += 2;
+                continue;
+            }
+            if c == q {
+                quote = None;
+            }
+            i += 1;
+            continue;
+        }
+        if c == b'"' || c == b'\'' {
+            quote = Some(c);
+            i += 1;
+            continue;
+        }
+        if c == b'/' && b[i + 1] == b'/' {
+            return &line[..i];
+        }
+        i += 1;
+    }
+    line
+}
+
+/// `name(` 形式的调用，前面不能紧挨标识符字符，避免命中 `my_strcpy` 之类。
+fn calls(code: &str, name: &str) -> bool {
+    let b = code.as_bytes();
+    let mut from = 0;
+    while let Some(i) = code[from..].find(name) {
+        let at = from + i;
+        let before_ok = at == 0 || {
+            let c = b[at - 1];
+            !(c.is_ascii_alphanumeric() || c == b'_')
+        };
+        let mut j = at + name.len();
+        while j < b.len() && (b[j] == b' ' || b[j] == b'\t') {
+            j += 1;
+        }
+        if before_ok && j < b.len() && b[j] == b'(' {
+            return true;
+        }
+        from = at + name.len();
+    }
+    false
+}
+
+/// `if (x = 1)` 这类把比较写成赋值的经典缺陷。
+fn assign_in_if(code: &str) -> bool {
+    let b = code.as_bytes();
+    let mut i = 0;
+    while i + 1 < b.len() {
+        if (b[i] == b'i' || b[i] == b'w') && b[i + 1] == b'f' {
+            let before_ok = i == 0 || !(b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_');
+            let mut j = i + 2;
+            while j < b.len() && b[j] == b' ' {
+                j += 1;
+            }
+            if before_ok && j < b.len() && b[j] == b'(' {
+                let mut depth = 0i32;
+                let mut k = j;
+                while k < b.len() {
+                    match b[k] {
+                        b'(' => depth += 1,
+                        b')' => {
+                            depth -= 1;
+                            if depth == 0 {
+                                break;
+                            }
+                        }
+                        b'=' => {
+                            let prev = if k > 0 { b[k - 1] } else { b' ' };
+                            let next = if k + 1 < b.len() { b[k + 1] } else { b' ' };
+                            let cmp = matches!(prev, b'=' | b'!' | b'<' | b'>');
+                            let op = matches!(prev, b'+' | b'-' | b'*' | b'/' | b'%' | b'&' | b'|' | b'^');
+                            if !cmp && !op && next != b'=' {
+                                return true;
+                            }
+                        }
+                        _ => {}
+                    }
+                    k += 1;
+                }
+            }
+        }
+        i += 1;
+    }
+    false
+}
+
+/// 找出中断服务函数与外设回调的函数体行号区间，用于「中断里做阻塞调用」检查。
+fn isr_ranges(lines: &[&str]) -> Vec<(usize, usize)> {
+    let mut out: Vec<(usize, usize)> = Vec::new();
+    let mut i = 0;
+    while i < lines.len() {
+        let c = code_part(lines[i]);
+        let head = c.contains("_IRQHandler(") || c.contains("_Handler(") || c.contains("_Callback(");
+        if head {
+            let mut depth = 0i32;
+            let mut started = false;
+            let mut j = i;
+            while j < lines.len() {
+                for ch in code_part(lines[j]).chars() {
+                    if ch == '{' {
+                        depth += 1;
+                        started = true;
+                    } else if ch == '}' {
+                        depth -= 1;
+                    }
+                }
+                if started && depth <= 0 {
+                    break;
+                }
+                j += 1;
+            }
+            if started {
+                out.push((i, j.min(lines.len() - 1)));
+                i = j;
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+fn review_text(text: &str, is_header: bool) -> Vec<Finding> {
+    let lines: Vec<&str> = text.lines().collect();
+    let isr = isr_ranges(&lines);
+    let mut out: Vec<Finding> = Vec::new();
+    let push = |out: &mut Vec<Finding>, sev: u8, rule: &'static str, line: usize, code: &str| {
+        out.push(Finding {
+            sev,
+            rule,
+            line,
+            code: code.trim().chars().take(72).collect(),
+        });
+    };
+    for (n, raw) in lines.iter().enumerate() {
+        let upper = raw.to_ascii_uppercase();
+        if upper.contains("TODO") || upper.contains("FIXME") || upper.contains("XXX") {
+            push(&mut out, 0, "遗留标记", n + 1, raw.trim());
+        }
+        let code = code_part(raw);
+        let t = code.trim();
+        if t.is_empty() {
+            continue;
+        }
+        if calls(code, "strcpy")
+            || calls(code, "strcat")
+            || calls(code, "sprintf")
+            || calls(code, "vsprintf")
+            || calls(code, "gets")
+        {
+            push(&mut out, 2, "字符串拷贝未限制长度，可能越界", n + 1, t);
+        }
+        if assign_in_if(code) {
+            push(&mut out, 2, "条件表达式里出现赋值，疑似把 == 写成 =", n + 1, t);
+        }
+        if calls(code, "malloc") || calls(code, "calloc") || calls(code, "realloc") || calls(code, "free") {
+            push(&mut out, 1, "动态内存分配，嵌入式里易碎片化", n + 1, t);
+        }
+        if t.starts_with("#include") && t.contains(".c\"") {
+            push(&mut out, 1, "在 C 文件里包含 .c 实现，容易出现重复定义", n + 1, t);
+        }
+        let in_isr = isr.iter().any(|(a, b)| n >= *a && n <= *b);
+        if in_isr
+            && (calls(code, "HAL_Delay")
+                || calls(code, "osDelay")
+                || calls(code, "vTaskDelay")
+                || calls(code, "printf")
+                || calls(code, "malloc"))
+        {
+            push(&mut out, 2, "中断/回调里使用阻塞或不可重入调用", n + 1, t);
+        }
+        if t.starts_with("goto ") {
+            push(&mut out, 0, "goto 跳转，确认没有跨资源释放路径", n + 1, t);
+        }
+        let upper = raw.to_ascii_uppercase();
+        if upper.contains("TODO") || upper.contains("FIXME") || upper.contains("XXX") {
+            push(&mut out, 0, "遗留标记", n + 1, raw.trim());
+        }
+    }
+    if is_header {
+        let guard = lines
+            .iter()
+            .take(24)
+            .any(|l| l.trim_start().starts_with("#pragma once") || l.trim_start().starts_with("#ifndef"));
+        if !guard && !text.trim().is_empty() {
+            out.push(Finding {
+                sev: 1,
+                rule: "头文件没有 #pragma once 或 #ifndef 保护",
+                line: 1,
+                code: String::new(),
+            });
+        }
+    }
+    out
+}
+
+pub fn tool_review(a: &J) -> Result<String, String> {
+    let p = find_project(a)?;
+    let text = read_lossy(&p);
+    let base = p.parent().unwrap_or(Path::new(".")).to_path_buf();
+    let max = i_arg(a, "max", 60).clamp(1, 400) as usize;
+    let maxf = i_arg(a, "max_files", 400).max(1) as usize;
+    let groups = parse_group_files(&text);
+
+    let mut files: Vec<PathBuf> = Vec::new();
+    for f in all_files(&groups) {
+        let path = resolve_rel(&base, &f);
+        let ext = path
+            .extension()
+            .and_then(|x| x.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        if (ext == "c" || ext == "h" || ext == "cpp" || ext == "hpp" || ext == "cc") && path.is_file() {
+            files.push(path);
+        }
+        if files.len() >= maxf {
+            break;
+        }
+    }
+    if files.is_empty() {
+        return Err(format!(
+            "工程里没有可审查的 C/H 文件（工程目录 {}）",
+            base.display()
+        ));
+    }
+
+    let mut rows: Vec<(String, Finding)> = Vec::new();
+    let mut total_lines = 0usize;
+    let mut scanned = 0usize;
+    for f in &files {
+        let txt = match std::fs::read(f) {
+            Ok(b) => String::from_utf8_lossy(&b).to_string(),
+            Err(_) => continue,
+        };
+        scanned += 1;
+        total_lines += txt.lines().count();
+        let name = f
+            .strip_prefix(&base)
+            .ok()
+            .map(|x| x.display().to_string())
+            .unwrap_or_else(|| f.display().to_string());
+        let is_header = matches!(
+            f.extension().and_then(|x| x.to_str()).unwrap_or("").to_ascii_lowercase().as_str(),
+            "h" | "hpp"
+        );
+        for fd in review_text(&txt, is_header) {
+            rows.push((name.clone(), fd));
+        }
+    }
+
+    rows.sort_by(|x, y| {
+        y.1.sev
+            .cmp(&x.1.sev)
+            .then_with(|| x.0.cmp(&y.0))
+            .then_with(|| x.1.line.cmp(&y.1.line))
+    });
+    let severe = rows.iter().filter(|r| r.1.sev == 2).count();
+    let warn = rows.iter().filter(|r| r.1.sev == 1).count();
+    let hint = rows.iter().filter(|r| r.1.sev == 0).count();
+
+    let mut o: Vec<String> = Vec::new();
+    o.push(format!("工程   : {}", p.display()));
+    o.push(format!(
+        "扫描   : {} 个源文件，{} 行（只读，不写任何文件）",
+        scanned, total_lines
+    ));
+    o.push(format!("结果   : 严重 {} / 警告 {} / 提示 {}", severe, warn, hint));
+    for sev in [2u8, 1, 0] {
+        let group: Vec<&(String, Finding)> = rows.iter().filter(|r| r.1.sev == sev).collect();
+        if group.is_empty() {
+            continue;
+        }
+        o.push(String::new());
+        o.push(format!("【{}】{} 条", sev_tag(sev), group.len()));
+        for (file, fd) in group.iter().take(max) {
+            if fd.code.is_empty() {
+                o.push(format!("  {}:{}  {}", file, fd.line, fd.rule));
+            } else {
+                o.push(format!(
+                    "  {}:{}  {}\n        {}",
+                    file, fd.line, fd.rule, fd.code
+                ));
+            }
+        }
+        if group.len() > max {
+            o.push(format!("  ...（其余 {} 条省略，调大 max 可全部输出）", group.len() - max));
+        }
+    }
+    o.push(String::new());
+    if severe > 0 {
+        o.push("【结论】先用 keil_sread 看严重项上下文，确认后自行修改；本工具只报告，不改源码".to_string());
+    } else if warn > 0 {
+        o.push("【结论】没有严重项，按警告逐项确认；本工具只报告，不改源码".to_string());
+    } else {
+        o.push("【结论】未发现规则内的常见缺陷，仍需结合 keil_build 与硬件实测".to_string());
+    }
+    Ok(o.join("\n"))
+}
+#[cfg(test)]
+mod review_tests {
+    use super::*;
+
+    #[test]
+    fn flags_bounded_copy_and_condition_assignment() {
+        let src = "void f(char *s){\r\n  strcpy(buf, s);\r\n  if (x = 1) { }\r\n}\r\n";
+        let f = review_text(src, false);
+        assert!(f.iter().any(|x| x.rule.contains("越界")));
+        assert!(f.iter().any(|x| x.rule.contains("赋值")));
+    }
+
+    #[test]
+    fn comparison_is_not_an_assignment() {
+        let src = "int f(int x){ if (x == 1) { return 0; } if (x >= 2) { return 1; } if (x != 3) { return 2; } return 3; }\n";
+        assert!(review_text(src, false).is_empty());
+    }
+
+    #[test]
+    fn blocking_call_inside_handler_is_severe() {
+        let src = "void EXTI0_IRQHandler(void)\n{\n  HAL_Delay(10);\n}\n\nvoid ok(void)\n{\n  HAL_Delay(10);\n}\n";
+        let f = review_text(src, false);
+        assert_eq!(f.iter().filter(|x| x.rule.contains("中断")).count(), 1);
+        assert!(f.iter().any(|x| x.sev == 2));
+    }
+
+    #[test]
+    fn header_without_guard_is_reported() {
+        let f = review_text("int add(int a, int b);\n", true);
+        assert!(f.iter().any(|x| x.rule.contains("保护")));
+        let g = review_text("#pragma once\nint add(int a, int b);\n", true);
+        assert!(g.is_empty());
+    }
+
+    #[test]
+    fn comment_and_identifier_prefix_are_ignored() {
+        let src = "// strcpy(buf, s);\nvoid f(void){ my_strcpy(a, b); }\n";
+        assert!(review_text(src, false).is_empty());
+    }
+
+    #[test]
+    fn marker_inside_comment_is_reported() {
+        let src = "int x;\n// TODO: 换成 DMA\n";
+        let f = review_text(src, false);
+        assert!(f.iter().any(|x| x.rule.contains("遗留") && x.sev == 0));
+    }
 }

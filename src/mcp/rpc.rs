@@ -4,7 +4,7 @@ use std::sync::Mutex;
 
 pub(crate) const PROTOCOLS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
-// µVision, the source backups and the build logs are shared by all HTTP clients.
+// µVision and the build logs are shared by all HTTP clients.
 static TOOL_LOCK: Mutex<()> = Mutex::new(());
 
 fn field_type(name: &str) -> &'static str {
@@ -17,7 +17,6 @@ fn field_type(name: &str) -> &'static str {
 
 fn required(name: &str) -> &'static [&'static str] {
     match name {
-        "keil_sedit" => &["file", "start_line", "end_line", "new_content"],
         "keil_sread" => &["file"],
         "keil_ssearch" => &["pattern"],
         "keil_flash" => &["confirm"],

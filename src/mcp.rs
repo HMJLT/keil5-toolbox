@@ -535,6 +535,36 @@ fn knowledge(code: &str) -> (&'static str, &'static [&'static str], &'static [&'
             &["同一符号在不同文件属性不一致"],
             &["统一 extern/static 与 const 声明"],
         ),
+        "C4013" => (
+            "隐式声明函数：调用前没有可见原型",
+            &["缺少 #include", "原型写在 .c 里而不是头文件", "C89 允许隐式声明，C99 起报错"],
+            &["补上头文件并包含", "把原型移到 .h", "检查函数名拼写"],
+        ),
+        "C4030" => (
+            "函数实参个数与原型不一致",
+            &["改过原型但没同步调用点", "宏展开后参数数量变化"],
+            &["核对原型与调用", "检查宏参数"],
+        ),
+        "C4047" => (
+            "间接寻址级别不同：指针层级或类型不匹配",
+            &["把变量当地址传入", "指针类型缺少转换", "数组与指针混用"],
+            &["核对形参类型", "必要时显式转换", "检查 & 与 * 的使用"],
+        ),
+        "C4067" => (
+            "预处理指令后出现多余字符",
+            &["#endif 后面跟了注释以外的内容", "宏定义行尾多余符号"],
+            &["清理该行", "把说明改成注释"],
+        ),
+        "C90" | "C99" => (
+            "语言模式/扩展相关的编译诊断",
+            &["工程用了 C99 写法但编译器按 C90 处理", "使用了 GNU 扩展"],
+            &["在 Target 选项里打开 C99/C11", "或改写为兼容写法"],
+        ),
+        "L6915E" => (
+            "库函数被重复定义",
+            &["同时链接了 microlib 与标准库", "自写了同名函数"],
+            &["只保留一种 C 库", "改名自定义实现"],
+        ),
         _ => (
             "错误码不在内置知识库",
             &["可能是 armclang/GCC 特有错误", "或语法/链接问题需看上下文"],
@@ -814,19 +844,68 @@ pub fn tool_errors(a: &J) -> Result<String, String> {
         read_lossy(&log)
     };
     let info = parse_log(&text);
+    let mut order: Vec<usize> = (0..info.diags.len()).collect();
+    order.sort_by_key(|i| {
+        let d = &info.diags[*i];
+        (
+            usize::from(d.sev.to_ascii_lowercase().starts_with('w')),
+            d.file.to_ascii_lowercase(),
+            d.line,
+        )
+    });
     let mut o = vec![format!(
         "错误 {} / 警告 {} / 产物 {}",
         info.errors,
         info.warnings,
         if info.output.is_empty() { "(无)" } else { &info.output }
     )];
-    for d in info.diags.iter().take(50) {
+    o.push(String::new());
+    o.push("【逐条】错误优先，最多 50 条".to_string());
+    for i in order.iter().take(50) {
+        let d = &info.diags[*i];
         let loc = if d.line > 0 {
             format!("{}({}:{})", d.file, d.line, d.col)
         } else {
             d.file.clone()
         };
         o.push(format!("  [{}] {} {} {}", d.sev, loc, d.code, d.msg));
+    }
+    if order.len() > 50 {
+        o.push(format!("  ...（其余 {} 条省略）", order.len() - 50));
+    }
+    if info.errors > 0 {
+        let mut by_file: Vec<(String, usize)> = Vec::new();
+        let mut by_code: Vec<(String, usize)> = Vec::new();
+        for d in &info.diags {
+            if d.sev.to_ascii_lowercase().starts_with('w') {
+                continue;
+            }
+            for (list, key) in [(&mut by_file, d.file.trim().to_string()), (&mut by_code, d.code.trim().to_string())] {
+                if key.is_empty() {
+                    continue;
+                }
+                match list.iter_mut().find(|r| r.0 == key) {
+                    Some(r) => r.1 += 1,
+                    None => list.push((key, 1)),
+                }
+            }
+        }
+        by_file.sort_by(|x, y| y.1.cmp(&x.1));
+        by_code.sort_by(|x, y| y.1.cmp(&x.1));
+        o.push(String::new());
+        o.push("【错误集中处】Top 5".to_string());
+        for (f, c) in by_file.iter().take(5) {
+            o.push(format!("  ×{:<3} {}", c, f));
+        }
+        if !by_code.is_empty() {
+            let list: Vec<String> = by_code
+                .iter()
+                .take(5)
+                .map(|(c, n)| format!("{} ×{}", if c.is_empty() { "(无码)" } else { c }, n))
+                .collect();
+            o.push(format!("【错误码】{}", list.join("  ")));
+        }
+        o.push("【下一步】keil_explain 查错误码含义，keil_sread 看对应行；本工具不改源码".to_string());
     }
     Ok(o.join("\n"))
 }
@@ -896,8 +975,6 @@ pub fn tool_sread(a: &J) -> Result<String, String> {
     Ok(o.join("\n"))
 }
 
-mod source_edit;
-pub use source_edit::tool_sedit;
 
 pub fn tool_ssearch(a: &J) -> Result<String, String> {
     let root = {
@@ -1112,17 +1189,6 @@ pub const TOOLS: &[ToolDef] = &[
         f: tool_sread,
     },
     ToolDef {
-        name: "keil_sedit",
-        desc: "按行区间替换源码，改前自动备份到 .keil-mcp-backups/",
-        props: &[
-            ("file", "源文件"),
-            ("start_line", "起始行"),
-            ("end_line", "结束行"),
-            ("new_content", "新内容"),
-        ],
-        f: tool_sedit,
-    },
-    ToolDef {
         name: "keil_ssearch",
         desc: "在源码里按关键字搜索（不区分大小写）",
         props: &[("pattern", "关键字"), ("path", "根目录"), ("max", "最多条数")],
@@ -1176,7 +1242,7 @@ pub const TOOLS: &[ToolDef] = &[
     },
     ToolDef {
         name: "keil_modules",
-        desc: "模块依赖分析：扫工程 C/H 的 #include，给被依赖排行、相互依赖（循环）、没被引用的头文件",
+        desc: "模块依赖分析：扫工程 C/H 的 #include，给被依赖排行、循环引用、孤立头文件、引用了却找不到的头文件",
         props: &[
             ("project", ".uvprojx"),
             ("target", "Target"),
@@ -1192,13 +1258,24 @@ pub const TOOLS: &[ToolDef] = &[
     },
     ToolDef {
         name: "keil_audit",
-        desc: "编译审查：按警告类型与文件聚合统计，给出收敛建议（配合 keil_build 使用）",
+        desc: "编译审查：按错误/警告类型与文件聚合，列出首条错误并给优先级建议（配合 keil_build 使用）",
         props: &[
             ("project", ".uvprojx"),
             ("log_path", "指定日志文件"),
             ("log_content", "直接给日志文本"),
         ],
         f: crate::flow::tool_audit,
+    },
+    ToolDef {
+        name: "keil_review",
+        desc: "只读静态复查：扫工程源码报越界拷贝、条件赋值、中断内阻塞调用、动态内存、缺失头文件保护、遗留标记；只报告不修改",
+        props: &[
+            ("project", ".uvprojx"),
+            ("target", "Target"),
+            ("max", "每级最多列出条数，默认 60"),
+            ("max_files", "最多扫描文件数，默认 400"),
+        ],
+        f: crate::flow::tool_review,
     },
 ];
 
