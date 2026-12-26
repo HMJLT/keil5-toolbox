@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keil5 Toolbox · 把 Keil µVision 5 变成中文，把 STM32 全流程交给 AI</title>
+<meta name="description" content="单个 660 KB Rust exe：Keil µVision 5 界面汉化 + STM32 全流程 AI 自动化，内置 20 个 MCP 工具，零依赖，可一键还原。">
+<meta property="og:title" content="Keil5 Toolbox">
+<meta property="og:description" content="Keil µVision 5 中文界面 + STM32 全流程 AI 自动化 · 单文件 · 零依赖 · 20 个 MCP 工具">
+<meta property="og:image" content="screenshot.png">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔧</text></svg>">
+<style>
+:root{
+  --bg:#070a0f; --bg2:#0b1018; --line:rgba(255,255,255,.08);
+  --fg:#e8eef7; --dim:#8b9bb4; --dim2:#63718a;
+  --cy:#22d3ee; --bl:#3b82f6; --vi:#8b5cf6; --gr:#34d399;
+  --grad:linear-gradient(135deg,#22d3ee 0%,#3b82f6 45%,#8b5cf6 100%);
+  --card:rgba(255,255,255,.028);
+  --mono:ui-monospace,SFMono-Regular,"Cascadia Code","JetBrains Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg); color:var(--fg); line-height:1.7;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased; overflow-x:hidden;
+}
+body::before{
+  content:""; position:fixed; inset:0; z-index:-2; pointer-events:none;
+  background:
+    radial-gradient(760px 420px at 18% -8%, rgba(34,211,238,.18), transparent 62%),
+    radial-gradient(720px 460px at 84% 4%, rgba(139,92,246,.16), transparent 62%),
+    radial-gradient(900px 520px at 50% 108%, rgba(59,130,246,.13), transparent 66%);
+}
+body::after{
+  content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.5;
+  background-image:linear-gradient(rgba(255,255,255,.028) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.028) 1px,transparent 1px);
+  background-size:52px 52px;
+  mask-image:radial-gradient(circle at 50% 22%,#000 0%,transparent 78%);
+  -webkit-mask-image:radial-gradient(circle at 50% 22%,#000 0%,transparent 78%);
+}
+.wrap{width:min(1080px,92vw); margin:0 auto}
+a{color:inherit; text-decoration:none}
+
+/* ── 顶部导航 ── */
+nav{position:sticky; top:0; z-index:20; backdrop-filter:blur(14px); background:rgba(7,10,15,.62); border-bottom:1px solid var(--line)}
+.nav-in{display:flex; align-items:center; gap:14px; height:58px}
+.logo{display:flex; align-items:center; gap:9px; font-weight:700; letter-spacing:.2px}
+.logo .bar{width:9px; height:20px; border-radius:3px; background:var(--grad); box-shadow:0 0 14px rgba(59,130,246,.7)}
+.nav-links{display:flex; gap:22px; margin-left:auto; font-size:13.5px; color:var(--dim)}
+.nav-links a:hover{color:var(--fg)}
+.nav-gh{margin-left:6px; padding:6px 13px; border:1px solid var(--line); border-radius:8px; font-size:13px; color:var(--fg); transition:.2s}
+.nav-gh:hover{border-color:rgba(34,211,238,.55); box-shadow:0 0 0 3px rgba(34,211,238,.08)}
+@media(max-width:700px){.nav-links{display:none}}
+
+/* ── Hero ── */
+header{padding:74px 0 26px; text-align:center; position:relative}
+.tag{display:inline-flex; align-items:center; gap:8px; padding:5px 13px; font-size:12.5px; color:#a9c7e8;
+  border:1px solid rgba(34,211,238,.26); border-radius:999px; background:rgba(34,211,238,.06); letter-spacing:.3px}
+.tag .dot{width:6px; height:6px; border-radius:50%; background:var(--cy); box-shadow:0 0 10px var(--cy)}
+h1{font-size:clamp(38px,6.2vw,64px); line-height:1.1; letter-spacing:-1.6px; margin:22px 0 0; font-weight:800}
+h1 .g{background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent}
+.sub{color:var(--dim); font-size:clamp(15px,2vw,18px); margin:18px auto 0; max-width:640px}
+.sub b{color:#cfe0f5; font-weight:600}
+.cta{display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:32px}
+.btn{display:inline-flex; align-items:center; gap:9px; padding:12px 24px; border-radius:11px; font-size:14.5px; font-weight:600; transition:.22s; border:1px solid transparent}
+.btn-p{background:var(--grad); color:#04121b; box-shadow:0 8px 26px -8px rgba(59,130,246,.75)}
+.btn-p:hover{transform:translateY(-2px); box-shadow:0 14px 34px -8px rgba(59,130,246,.85)}
+.btn-s{border-color:var(--line); color:var(--fg); background:rgba(255,255,255,.03)}
+.btn-s:hover{border-color:rgba(255,255,255,.24); transform:translateY(-2px)}
+
+/* ── 统计条 ── */
+.stats{display:grid; grid-template-columns:repeat(4,1fr); gap:1px; margin:46px 0 0; border:1px solid var(--line); border-radius:14px; overflow:hidden; background:var(--line)}
+.stat{background:var(--bg2); padding:20px 14px; text-align:center}
+.stat .n{font-size:clamp(20px,3vw,27px); font-weight:800; letter-spacing:-.5px; background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent}
+.stat .l{font-size:12px; color:var(--dim2); margin-top:3px; letter-spacing:.4px}
+@media(max-width:640px){.stats{grid-template-columns:repeat(2,1fr)}}
+
+/* ── 截图 ── */
+.shot-wrap{margin:38px auto 0; position:relative}
+.shot-wrap::before{content:""; position:absolute; inset:-2px; border-radius:18px; background:var(--grad); opacity:.35; filter:blur(22px); z-index:-1}
+.shot{width:100%; display:block; border-radius:14px; border:1px solid rgba(255,255,255,.14); box-shadow:0 30px 80px -30px rgba(0,0,0,.95)}
+.shot-cap{text-align:center; color:var(--dim2); font-size:12.5px; margin-top:12px}
+
+/* ── 通用 section ── */
+section{padding:76px 0 0}
+.kicker{font-size:12.5px; font-weight:700; letter-spacing:2.2px; text-transform:uppercase; color:var(--cy); opacity:.9}
+h2{font-size:clamp(25px,3.6vw,35px); letter-spacing:-.9px; margin:9px 0 0; font-weight:750}
+.lead{color:var(--dim); margin-top:12px; max-width:720px}
+
+/* ── 能力卡 ── */
+.cards{display:grid; grid-template-columns:repeat(auto-fit,minmax(258px,1fr)); gap:16px; margin-top:30px}
+.card{position:relative; padding:24px 22px; border-radius:15px; border:1px solid var(--line); background:var(--card); transition:.25s; overflow:hidden}
+.card::before{content:""; position:absolute; inset:0; border-radius:15px; padding:1px; background:var(--grad); opacity:0; transition:.25s;
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude}
+.card:hover{transform:translateY(-4px); background:rgba(255,255,255,.048)}
+.card:hover::before{opacity:.6}
+.ico{width:38px; height:38px; display:grid; place-items:center; border-radius:10px; font-size:19px;
+  background:linear-gradient(135deg,rgba(34,211,238,.16),rgba(139,92,246,.16)); border:1px solid rgba(255,255,255,.09)}
+.card h3{font-size:16.5px; margin:15px 0 7px; letter-spacing:-.2px}
+.card p{color:var(--dim); font-size:13.6px; line-height:1.68}
+
+/* ── 工具表 ── */
+.tgrid{display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:28px}
+@media(max-width:760px){.tgrid{grid-template-columns:1fr}}
+.panel{border:1px solid var(--line); border-radius:15px; background:var(--card); overflow:hidden}
+.panel-h{padding:13px 18px; font-size:13px; font-weight:700; letter-spacing:1px; color:#bcd2ea; background:rgba(255,255,255,.028); border-bottom:1px solid var(--line)}
+table{width:100%; border-collapse:collapse; font-size:13.2px}
+td{padding:10px 18px; border-bottom:1px solid rgba(255,255,255,.045); vertical-align:top}
+tr:last-child td{border-bottom:none}
+td:first-child{font-family:var(--mono); color:var(--cy); white-space:nowrap; font-size:12.4px}
+td:last-child{color:var(--dim)}
+tr:hover td{background:rgba(255,255,255,.022)}
+
+/* ── 代码 ── */
+pre{background:#05080d; border:1px solid var(--line); border-radius:13px; padding:18px 20px; overflow:auto; margin-top:20px;
+  font-family:var(--mono); font-size:12.9px; line-height:1.78; color:#c6d6ea}
+pre .c{color:#4d6079}
+pre .k{color:#c084fc}
+pre .s{color:#6ee7b7}
+pre .n{color:#fbbf24}
+code.inl{font-family:var(--mono); font-size:12.6px; padding:1.5px 6px; border-radius:5px; background:rgba(34,211,238,.1); color:#7fe3f0; border:1px solid rgba(34,211,238,.16)}
+
+/* ── 双通道编码图 ── */
+.enc{display:grid; grid-template-columns:1fr auto 1fr; gap:0; align-items:center; margin-top:26px}
+@media(max-width:700px){.enc{grid-template-columns:1fr; gap:12px}}
+.enc-box{padding:18px; border-radius:13px; border:1px solid var(--line); background:var(--card)}
+.enc-box .t{font-size:12px; color:var(--dim2); letter-spacing:1px; text-transform:uppercase}
+.enc-box .v{font-family:var(--mono); font-size:13.5px; margin-top:7px; color:var(--cy)}
+.enc-box p{font-size:12.8px; color:var(--dim); margin-top:8px}
+.enc-mid{display:grid; place-items:center; padding:0 14px; color:var(--dim2); font-size:12px; text-align:center}
+@media(max-width:700px){.enc-mid{padding:0; font-size:20px}}
+
+/* ── 下载区 ── */
+.dl{margin-top:30px; border:1px solid var(--line); border-radius:17px; padding:30px 26px; text-align:center; position:relative; overflow:hidden;
+  background:radial-gradient(600px 200px at 50% 0%,rgba(59,130,246,.14),transparent 70%),var(--card)}
+.dl h3{font-size:21px; letter-spacing:-.4px}
+.dl p{color:var(--dim); font-size:13.6px; margin-top:8px}
+.dl .meta{font-family:var(--mono); font-size:11.6px; color:var(--dim2); margin-top:16px; word-break:break-all}
+.dl .meta span{color:#7fe3f0}
+
+/* ── footer ── */
+footer{margin-top:80px; border-top:1px solid var(--line); padding:28px 0 44px; color:var(--dim2); font-size:12.8px}
+.foot-in{display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between; align-items:center}
+footer a:hover{color:var(--cy)}
+.reveal{opacity:0; transform:translateY(14px); transition:opacity .6s ease,transform .6s ease}
+.reveal.in{opacity:1; transform:none}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap nav-in">
+    <div class="logo"><span class="bar"></span> Keil5 Toolbox</div>
+    <div class="nav-links">
+      <a href="#cap">能力</a>
+      <a href="#tools">MCP 工具</a>
+      <a href="#start">快速开始</a>
+      <a href="#how">汉化原理</a>
+      <a href="#dl">下载</a>
+    </div>
+    <a class="nav-gh" href="https://github.com/HMJLT/keil5-toolbox" target="_blank" rel="noopener">GitHub ↗</a>
+  </div>
+</nav>
+
+<header class="wrap">
+  <div class="tag"><span class="dot"></span> v2.1.0 · Windows 10 / 11 · MIT</div>
+  <h1>把 Keil µVision 5 变成<span class="g">中文</span><br>把 STM32 全流程交给 <span class="g">AI</span></h1>
+  <p class="sub">一个 <b>660 KB</b> 的 Rust 单文件程序：界面汉化 + 20 个 MCP 工具 + 工程体检。<br>零依赖、不联网、随时一键还原。</p>
+  <div class="cta">
+    <a class="btn btn-p" href="https://github.com/HMJLT/keil5-toolbox/releases/latest">⬇ 下载 Keil5Toolbox.exe</a>
+    <a class="btn btn-s" href="https://github.com/HMJLT/keil5-toolbox" target="_blank" rel="noopener">★ 查看源码</a>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="n">2,849</div><div class="l">汉化资源字符串</div></div>
+    <div class="stat"><div class="n">20</div><div class="l">MCP 工具</div></div>
+    <div class="stat"><div class="n">0</div><div class="l">第三方依赖</div></div>
+    <div class="stat"><div class="n">660 KB</div><div class="l">单文件体积</div></div>
+  </div>
+
+  <div class="shot-wrap reveal">
+    <img class="shot" src="screenshot.png" alt="Keil5 Toolbox 主界面">
+    <div class="shot-cap">主界面：八个按钮覆盖汉化、还原、校验、AI 接入、工程体检</div>
+  </div>
+</header>
+
+<section class="wrap" id="cap">
+  <div class="kicker">Capabilities</div>
+  <h2>两套工具合一，还是一个 exe</h2>
+  <p class="lead">µVision 是 MFC 程序，资源藏在 PE 的 RT_DIALOG / RT_MENU / RT_STRING 里；而 AI 要控制它，需要工程解析、编译链、调试口。这两件事通常要装两套环境——这里合成一个文件。</p>
+
+  <div class="cards">
+    <div class="card reveal">
+      <div class="ico">🈶</div>
+      <h3>界面汉化</h3>
+      <p>菜单、对话框、字符串表整体换中文。等长字节覆盖：不改 PE 结构、不搬资源、不动签名段，文件大小依旧 12,765,464。</p>
+    </div>
+    <div class="card reveal">
+      <div class="ico">🩺</div>
+      <h3>工程体检</h3>
+      <p>一键出报告：文件按分组/类型/目录分类，Flash 与 RAM 余量带进度条，头文件被引排行、循环依赖、孤儿文件。</p>
+    </div>
+    <div class="card reveal">
+      <div class="ico">🤖</div>
+      <h3>AI 全流程</h3>
+      <p>改代码 → 编译 → 逐条读错 → 解释错误码 → 再改 → 烧录 → 无头调试查变量，一条链路全在 MCP 里。</p>
+    </div>
+    <div class="card reveal">
+      <div class="ico">🧯</div>
+      <h3>可逆可验证</h3>
+      <p>改前自动备份 <code class="inl">UV4.exe.keilcn-bak</code> 与 SHA-256；<code class="inl">verify</code> 逐字节比对，给出「槽位外改动 = 0」的证据。</p>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" id="tools">
+  <div class="kicker">MCP Tools</div>
+  <h2>20 个工具，覆盖 STM32 全流程</h2>
+  <p class="lead">exe 自身就是 MCP 服务（stdio JSON-RPC），不释放脚本、不调 Python 解释器。工具分四组：工程、编译、代码、烧录调试，另有五个全流程分析工具。</p>
+
+  <div class="tgrid">
+    <div class="panel reveal">
+      <div class="panel-h">工程 · PROJECT</div>
+      <table>
+        <tr><td>keil_doctor</td><td>环境自检：Keil / 编译器 / 工程路径</td></tr>
+        <tr><td>keil_discover</td><td>递归扫目录找 <code class="inl">.uvprojx</code></td></tr>
+        <tr><td>keil_project</td><td>解析芯片、Pack、分组与文件树</td></tr>
+      </table>
+    </div>
+    <div class="panel reveal">
+      <div class="panel-h">编译 · BUILD</div>
+      <table>
+        <tr><td>keil_build</td><td>增量编译（UV4 -b）</td></tr>
+        <tr><td>keil_rebuild</td><td>全量重编（-r）</td></tr>
+        <tr><td>keil_clean</td><td>清理产物（-c）</td></tr>
+        <tr><td>keil_errors</td><td>逐条解析 armclang / 链接器报错</td></tr>
+        <tr><td>keil_explain</td><td>错误码解释 + 修复建议</td></tr>
+      </table>
+    </div>
+    <div class="panel reveal">
+      <div class="panel-h">代码 · SOURCE</div>
+      <table>
+        <tr><td>keil_sread</td><td>带行号读源码，支持区间</td></tr>
+        <tr><td>keil_sedit</td><td>按行替换，写前自动备份</td></tr>
+        <tr><td>keil_ssearch</td><td>全工程文本搜索</td></tr>
+      </table>
+    </div>
+    <div class="panel reveal">
+      <div class="panel-h">烧录 · DEBUG</div>
+      <table>
+        <tr><td>keil_flash</td><td>烧录（需 <code class="inl">confirm:true</code> 防误触）</td></tr>
+        <tr><td>keil_debug</td><td>无头调试：断点 / 运行 / 打印变量</td></tr>
+        <tr><td>keil_open</td><td>GUI 打开工程</td></tr>
+        <tr><td>keil_last_log</td><td>读最近一次编译日志</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel reveal" style="margin-top:16px">
+    <div class="panel-h">全流程分析 · ANALYZE</div>
+    <table>
+      <tr><td>keil_inventory</td><td>按分组 / 类型 / 目录分类统计，列最大文件——大工程分片梳理</td></tr>
+      <tr><td>keil_memory</td><td>读 IRAM / IROM 算芯片容量，对比占用出百分比条——Flash / RAM 余量</td></tr>
+      <tr><td>keil_modules</td><td>扫 <code class="inl">#include</code> 依赖图：被引排行、循环依赖、孤儿头文件</td></tr>
+      <tr><td>keil_map</td><td>解析链接 map，模块级 Code / RO / RW / ZI 排行</td></tr>
+      <tr><td>keil_audit</td><td>警告按类型与文件聚合，给收敛优先级</td></tr>
+    </table>
+  </div>
+</section>
+
+<section class="wrap" id="start">
+  <div class="kicker">Quick Start</div>
+  <h2>三步让 AI 接管你的工程</h2>
+
+  <pre><span class="c"># 1. 双击 Keil5Toolbox.exe → 点「开始汉化」（自动备份原版）</span>
+<span class="c"># 2. 点「复制 AI 接入配置」，粘到 MCP 客户端配置里</span>
+{
+  <span class="s">"mcpServers"</span>: {
+    <span class="s">"keil"</span>: {
+      <span class="s">"command"</span>: <span class="s">"C:\\path\\to\\Keil5Toolbox.exe"</span>,
+      <span class="s">"args"</span>: [<span class="s">"mcp"</span>],
+      <span class="s">"env"</span>: { <span class="s">"KEIL_PROJECT"</span>: <span class="s">"E:\\proj\\MDK-ARM\\app.uvprojx"</span> }
+    }
+  }
+}
+
+<span class="c"># 3. 重启客户端，对 AI 说：</span>
+<span class="c">#    读 main.c 第 30 行，把 100 改成 200，编译，有错就修，最后烧进去</span></pre>
+
+  <p class="lead" style="margin-top:18px">也可以走命令行：</p>
+  <pre>keil5-toolbox <span class="c"># 图形界面</span>
+keil5-toolbox mcp <span class="c"># 作为 MCP 服务（stdio）</span>
+keil5-toolbox status | verify | apply | revert <span class="c"># 汉化状态 / 校验 / 应用 / 还原</span>
+keil5-toolbox list | export <span class="c"># 列出可替换字符串 / 导出对照表</span>
+keil5-toolbox dpi on|off|status <span class="c"># DPI 兼容开关</span></pre>
+</section>
+
+<section class="wrap" id="how">
+  <div class="kicker">Why it works</div>
+  <h2>为什么它不会满屏 <code class="inl">??</code></h2>
+  <p class="lead">µVision 是 MFC 程序，同一个对话框里，控件文字和对话框标题走两套互斥编码。写反了，必有一半变问号——这是几乎所有第三方汉化补丁翻车的地方。</p>
+
+  <div class="enc">
+    <div class="enc-box reveal">
+      <div class="t">控件 / 菜单 / 字符串表</div>
+      <div class="v">CP1252（走私 UTF-16 低字节）</div>
+      <p>汉字拆成「该字在 CP1252 的编码」写进 UTF-16 槽位，如 <code class="inl">d7 00 d4 00</code>。</p>
+    </div>
+    <div class="enc-mid">＋</div>
+    <div class="enc-box reveal">
+      <div class="t">对话框标题</div>
+      <div class="v">本机 ANSI（CP936）</div>
+      <p>标题走系统 ANSI 解码，直接写正常中文 UTF-16，反而不能走私。</p>
+    </div>
+  </div>
+  <p class="lead" style="margin-top:16px">唯一例外是 <code class="inl">Options for Target</code> 的十个页签：看着像标题，实际是 <code class="inl">SysTabControl32</code> 子项，走 CP1252，所以按对话框 ID 单列白名单。</p>
+</section>
+
+<section class="wrap" id="dl">
+  <div class="kicker">Download</div>
+  <h2>下载</h2>
+  <div class="dl reveal">
+    <h3>Keil5Toolbox.exe · v2.1.0</h3>
+    <p>双击运行，不需要 .NET / Python / VC 运行库，不联网。改前自动备份，随时一键还原。</p>
+    <div class="cta" style="margin-top:20px">
+      <a class="btn btn-p" href="https://github.com/HMJLT/keil5-toolbox/releases/latest">⬇ 前往 Release 下载</a>
+    </div>
+    <div class="meta">674,304 字节 · SHA-256 <span>40C320A57D7CFE25B678013B66FA48ABD59FBFCDB0B16B089D4CDD1C86D87C98</span></div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap foot-in">
+    <div>© 2026 HUMU · MIT License · 汉化与全流程分析原创，MCP 部分二改自 ZMC1011/dsh-keil-mcp</div>
+    <div><a href="https://github.com/HMJLT/keil5-toolbox" target="_blank" rel="noopener">GitHub</a> · <a href="https://github.com/HMJLT/keil5-toolbox/issues" target="_blank" rel="noopener">Issues</a></div>
+  </div>
+</footer>
+
+<script>
+const io = new IntersectionObserver((es)=>{
+  for (const e of es) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+},{threshold:.12});
+document.querySelectorAll('.reveal').forEach((el,i)=>{ el.style.transitionDelay=(i%4*60)+'ms'; io.observe(el); });
+</script>
+</body>
+</html>

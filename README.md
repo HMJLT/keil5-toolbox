@@ -15,6 +15,8 @@
 [![Size](https://img.shields.io/badge/exe-660%20KB-lightgrey?style=flat-square)]()
 [![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
 
+[🌐 在线主页](https://hmjlt.github.io/keil5-toolbox/) · [⬇ 下载 v2.1.0](https://github.com/HMJLT/keil5-toolbox/releases/latest)
+
 </div>
 
 ---
