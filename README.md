@@ -7,7 +7,8 @@
 <p>Keil µVision 5 界面本地化与 STM32 工具链自动化，单个 Windows 可执行文件。</p>
 
 <p>
-<a href="https://github.com/HMJLT/keil5-toolbox/releases/latest"><img src="https://img.shields.io/badge/release-v2.2.1-0A84FF?style=flat-square" alt="Release"></a>
+<a href="https://github.com/HMJLT/keil5-toolbox/releases/latest"><img src="https://img.shields.io/badge/release-v2.2.2-0A84FF?style=flat-square" alt="Release"></a>
+<img src="https://img.shields.io/github/downloads/HMJLT/keil5-toolbox/total?style=flat-square&label=downloads" alt="Downloads">
 <img src="https://img.shields.io/badge/Rust-2021-000000?style=flat-square&logo=rust&logoColor=white" alt="Rust">
 <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square&logo=windows&logoColor=white" alt="Windows">
 <img src="https://img.shields.io/badge/MCP-20%20tools-6E56CF?style=flat-square" alt="MCP">
@@ -30,7 +31,7 @@ Keil5 Toolbox 处理 µVision 5 工程开发中的两项独立需求：
 
 程序为单文件 Rust 实现，无第三方 crate、无运行时依赖，不释放脚本或子进程解释器。
 
-**已核验数据**：汉化命中 3,092 条资源字符串（菜单 40/40、对话框 241/246、字符串表 259/259）；`verify` 逐字节比对结果为槽位外改动 0 字节，目标文件长度 12,765,464 字节保持不变；产物 730,624 字节。
+**已核验数据**：汉化命中 3,092 条资源字符串（菜单 40/40、对话框 241/246、字符串表 259/259）；`verify` 逐字节比对结果为槽位外改动 0 字节，目标文件长度 12,765,464 字节保持不变；产物 725,504 字节。
 
 ---
 
@@ -59,9 +60,8 @@ Keil5 Toolbox 处理 µVision 5 工程开发中的两项独立需求：
 | 关闭窗口时最小化 | 关闭按钮不退出进程，保留后台 MCP 服务 |
 | MCP 服务器随工具启动 | 勾选后启动即拉起本地 HTTP 服务 |
 | 监听地址与端口 | GUI 内直接编辑，默认 `127.0.0.1:8787`，端口改动即时落盘 |
-| 匿名使用统计 | 默认开启，可随时关闭；填写 HTTPS 地址后才产生请求 |
 
-统计载荷仅含事件名、版本、CPU 架构与替换条目数，不含路径、工程名与机器名；地址留空则完全不上报。
+配置项仅包含目标路径、MCP 监听参数、开机自启动与窗口行为；程序不联网、无遥测、无账号与设备标识。使用量由 Shields.io 汇总 GitHub Release 的下载计数展示。
 
 ### 工程分析
 
@@ -222,8 +222,7 @@ Keil5Toolbox.exe
 │   ├── httpsrv.rs      std::net 手写 HTTP/1.1，POST /mcp
 │   └── flow.rs         inventory / memory / modules / map / audit
 └── 运行支撑
-    ├── config.rs       %ProgramData% 配置读写
-    └── telemetry.rs    匿名统计（WinHTTP），默认开启、地址留空即静默
+    └── config.rs       %ProgramData% 配置读写
 ```
 
 ---
@@ -246,7 +245,7 @@ cargo build --release
 - 界面：应用后启动 UV4，窗口标题正常，未出现 `The top level menu already exists`，顶层菜单与右键菜单均为中文
 - MCP：`GET /` 返回 200；`POST /mcp` 的 `tools/list` 返回 20 个工具；端口改至 9090 后服务随之迁移
 - 工具链：对真实 RoboMaster 工程执行编译、烧录与调试；`keil_memory` 输出 Flash 89.4 KB / 1.00 MB、RAM 58.1 KB / 192 KB，与 Keil 构建输出一致
-- 产物：730,624 字节，SHA-256 `5925E85128C26DD6B79DFAB4A86A80B91556F2B1D75AB60AC6D6EE1F2EEF3772`
+- 产物：725,504 字节，SHA-256 `414214547512DB8B33B9F110CCE1BFC8CF0F12599B62A955E9A38058EB271DA4`
 
 ---
 

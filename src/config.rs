@@ -1,5 +1,5 @@
 //! 配置读取顺序：显式指定文件、本用户已有配置、ProgramData。
-//! 统计默认开启；未填写接收地址时不产生任何网络请求。
+//! 程序不联网，仅记录本地偏好。
 use crate::mcp::{parse_json, J};
 use std::io::{self, Write};
 use std::path::Path;
@@ -19,10 +19,6 @@ pub struct Config {
     pub autostart: bool,
     /// 最小化时收进托盘
     pub minimize_to_tray: bool,
-    /// 匿名使用统计（默认开启，可随时关闭）
-    pub telemetry_enabled: bool,
-    /// 统计接收端，留空表示不发送
-    pub telemetry_endpoint: String,
 }
 
 impl Default for Config {
@@ -34,8 +30,6 @@ impl Default for Config {
             mcp_port: DEFAULT_PORT,
             autostart: false,
             minimize_to_tray: false,
-            telemetry_enabled: true,
-            telemetry_endpoint: String::new(),
         }
     }
 }
@@ -103,14 +97,6 @@ impl Config {
         if let Some(J::Bool(b)) = j.get("minimize_to_tray") {
             cfg.minimize_to_tray = *b;
         }
-        if let Some(v) = j.get("telemetry") {
-            if let Some(J::Bool(b)) = v.get("enabled") {
-                cfg.telemetry_enabled = *b;
-            }
-            if let Some(x) = v.get("endpoint") {
-                cfg.telemetry_endpoint = x.as_str().to_string();
-            }
-        }
         true
     }
 
@@ -127,13 +113,6 @@ impl Config {
             ),
             ("autostart".into(), J::Bool(self.autostart)),
             ("minimize_to_tray".into(), J::Bool(self.minimize_to_tray)),
-            (
-                "telemetry".into(),
-                J::Obj(vec![
-                    ("enabled".into(), J::Bool(self.telemetry_enabled)),
-                    ("endpoint".into(), J::Str(self.telemetry_endpoint.clone())),
-                ]),
-            ),
         ])
         .to_json()
     }
@@ -197,13 +176,24 @@ mod tests {
     }
 
     #[test]
-    fn invalid_settings_do_not_enable_network_features() {
+    fn invalid_settings_do_not_change_defaults() {
         for p in ["0", "-1", "65536", "80.5"] {
             let mut cfg = Config::default();
-            let raw=r#"{"mcp":{"host":"0.0.0.0","enabled":"yes","port":PORT},"telemetry":{"enabled":1}}"#.replace("PORT", p);
+            let raw=r#"{"mcp":{"host":"0.0.0.0","enabled":"yes","port":PORT}}"#.replace("PORT", p);
             assert!(Config::apply_json(&mut cfg, &raw));
             assert_eq!(cfg, Config::default());
         }
         assert!(!Config::apply_json(&mut Config::default(), "[]"));
+    }
+
+    #[test]
+    fn legacy_telemetry_keys_are_ignored() {
+        let mut cfg = Config::default();
+        assert!(Config::apply_json(
+            &mut cfg,
+            r#"{"telemetry":{"enabled":true,"endpoint":"https://x.example/v1"}}"#
+        ));
+        assert_eq!(cfg, Config::default());
+        assert!(!cfg.to_json().contains("telemetry"));
     }
 }

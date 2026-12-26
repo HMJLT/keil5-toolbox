@@ -25,19 +25,18 @@ impl App {
             add(Settings,"设置",(357,12,425,46),Link,true);
         }else{
             add(Back,"‹  返回",(18,12,90,46),Link,true);
-            for (i,a) in [ToggleAutostart,ToggleMinimize,ToggleMcp,ToggleTelemetry].into_iter().enumerate(){
-                let y=[68,119,170,286][i];
+            for (i,a) in [ToggleAutostart,ToggleMinimize,ToggleMcp].into_iter().enumerate(){
+                let y=[76,134,192][i];
                 add(a,"",(24,y,536,y+50),Switch,true);
             }
-            add(EditPort,"",(143,229,536,269),Field,true);
-            add(EditEndpoint,"",(143,344,536,384),Field,true);
-            add(SaveCfg,"保存设置",(24,414,199,456),Primary,true);
-            add(ResetCfg,"恢复默认",(211,414,360,456),Normal,true);
-            add(OpenCfg,"打开配置目录",(372,414,536,456),Normal,true);
+            add(EditPort,"",(143,248,536,292),Field,true);
+            add(SaveCfg,"保存设置",(24,364,199,406),Primary,true);
+            add(ResetCfg,"恢复默认",(211,364,360,406),Normal,true);
+            add(OpenCfg,"打开配置目录",(372,364,536,406),Normal,true);
 
         }
         add(Minimize,"−",(443,12,485,46),Link,true);
-        add(Close,"×",(491,12,536,46),Link,true);if self.page==1{self.buttons.swap(4,5);}
+        add(Close,"×",(491,12,536,46),Link,true);
     }
 }
 
@@ -118,15 +117,13 @@ unsafe fn frame(dc:Hdc, a:&App,w:i32,h:i32){
         title("设置",108,17,212);
         status(17);
         for (y,label,help) in [
-            (68,"登录时启动","登录 Windows 后自动打开工具箱"),
-            (119,"关闭时最小化","关闭按钮将窗口收至任务栏。Shift + 关闭可退出。"),
-            (170,"随工具箱启动 MCP 服务","仅监听本机回环地址，允许本机客户端调用工具"),
-            (286,"匿名使用统计","默认开启，仅向自填地址发送汉化计数与版本；地址留空则不上报"),
+            (76,"登录时启动","登录 Windows 后自动打开工具箱"),
+            (134,"关闭时最小化","关闭按钮将窗口收至任务栏。Shift + 关闭可退出。"),
+            (192,"随工具箱启动 MCP 服务","仅监听本机回环地址，允许本机客户端调用工具"),
         ]{title(label,25,y,466);note(help,25,y+23,478);}
-        text("MCP 端口",25,229,136,269,a.f_body,C_SUB,DT_LEFT);
-        text("统计地址",25,344,136,384,a.f_body,C_SUB,DT_LEFT);
-        rule(278);
-        note(&format!("配置文件  {}",a.cfg_path.display()),25,388,536);
+        text("MCP 端口",25,248,136,292,a.f_body,C_SUB,DT_LEFT);
+        rule(320);
+        note(&format!("配置文件  {}",a.cfg_path.display()),25,330,536);
     }
     for btn in &a.buttons {
         let (l,t,r,b)=btn.r;
@@ -143,7 +140,6 @@ unsafe fn frame(dc:Hdc, a:&App,w:i32,h:i32){
                     ToggleAutostart=>a.pending.autostart,
                     ToggleMinimize=>a.pending.minimize_to_tray,
                     ToggleMcp=>a.pending.mcp_enabled,
-                    ToggleTelemetry=>a.pending.telemetry_enabled,
                     _=>a.dpi_on,
                 };
                 if selected{rect(r-51,(b+t)/2-17,r+2,(b+t)/2+17,14,C_ACCENT);rect(r-49,(b+t)/2-15,r,(b+t)/2+15,13,C_BG);} switch(r-45,(b+t)/2-12,on,hovered);
@@ -151,13 +147,10 @@ unsafe fn frame(dc:Hdc, a:&App,w:i32,h:i32){
             Field=>{
                 let editing=a.edit==Some(btn.action);
                 rect(l,t,r,b,7,if editing && a.select_all{rgb(0x234764)}else{C_CARD});
-                let port=btn.action==EditPort;
                 let label=if editing{
                     format!("{}{}",a.edit_buf,if a.select_all{""}else{"▏"})
-                }else if port {format!("127.0.0.1 : {}", a.pending.mcp_port)}
-                else if a.pending.telemetry_endpoint.is_empty(){"可选，填写 HTTPS 接收地址".into()}
-                else{a.pending.telemetry_endpoint.clone()};
-                text(&label,l+12,t,r-10,b,a.f_body,if port||editing{C_TEXT}else{C_SUB},DT_LEFT);
+                } else {format!("127.0.0.1 : {}", a.pending.mcp_port)};
+                text(&label,l+12,t,r-10,b,a.f_body,C_TEXT,DT_LEFT);
             }
             _=>{
                 let main=btn.kind==Primary;
@@ -176,7 +169,7 @@ unsafe fn frame(dc:Hdc, a:&App,w:i32,h:i32){
         }
     }
     let color=match a.msg_kind{1=>C_OK,2=>C_WARN,3=>C_ERR,_=>C_SUB};
-    let y=if a.page==0{457}else{468};
+    let y=if a.page==0{457}else{424};
     let tip=if a.page==1{"保存后生效。返回会放弃未保存的修改。"}
         else if a.running{"请先关闭目标程序再汉化或还原。原有快捷方式仍可使用。"}
         else{"建议先在副本上试用。可按 Tab 选择操作，按 Enter 确认。"};

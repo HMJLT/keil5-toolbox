@@ -4,7 +4,9 @@
 
 Keil5 Toolbox is a Windows utility for engineers working with Keil µVision 5. It can translate the IDE’s menus, context menus and dialogs into Simplified Chinese. It also provides a Model Context Protocol (MCP) server for inspecting, building and debugging `.uvprojx` projects. **You can use the server with the original English IDE.**
 
-[Download Keil5Toolbox.exe](https://github.com/HMJLT/keil5-toolbox/releases/download/v2.2.1/Keil5Toolbox.exe) · [SHA-256 checksum](https://github.com/HMJLT/keil5-toolbox/releases/download/v2.2.1/Keil5Toolbox.exe.sha256) · [v2.2.1 release notes](https://github.com/HMJLT/keil5-toolbox/releases/tag/v2.2.1)
+[Download Keil5Toolbox.exe](https://github.com/HMJLT/keil5-toolbox/releases/download/v2.2.2/Keil5Toolbox.exe) · [SHA-256 checksum](https://github.com/HMJLT/keil5-toolbox/releases/download/v2.2.2/Keil5Toolbox.exe.sha256) · [v2.2.2 release notes](https://github.com/HMJLT/keil5-toolbox/releases/tag/v2.2.2)
+
+<img src="https://img.shields.io/github/downloads/HMJLT/keil5-toolbox/total?style=flat-square&label=downloads" alt="Total downloads">
 
 <img src="docs/screenshot.png" width="560" alt="Keil5 Toolbox in Chinese, with the selected µVision executable, localization and restore buttons, DPI compatibility and local MCP controls">
 
@@ -104,7 +106,7 @@ In **设置** (Settings), choose whether to start Toolbox at login, minimize to 
 
 Configuration lookup starts with an absolute `KEIL5_TOOLBOX_CONFIG` path, then checks `%LOCALAPPDATA%\Keil5Toolbox\config.json` and finally `%ProgramData%\Keil5Toolbox\config.json`.
 
-Telemetry is on by default and can be switched off at any time. Nothing is sent until an HTTPS endpoint is supplied; a successful GUI translation then posts the event name, app name, version, architecture and counts of matches, menus and dialogs. The payload contains no persistent identifier, project path or source text.
+Toolbox makes no network requests. There is no telemetry, account or device identifier; the configuration file holds only the target path, MCP listen parameters, autostart and window behaviour. Usage is reported by a Shields.io badge aggregating GitHub release downloads.
 
 ## Build and test
 

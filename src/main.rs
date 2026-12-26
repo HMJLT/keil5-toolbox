@@ -23,7 +23,6 @@ mod pe;
 mod reg;
 mod res;
 mod sha256;
-mod telemetry;
 mod ui;
 
 use std::path::{Path, PathBuf};

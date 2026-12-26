@@ -381,7 +381,7 @@ fn logf(s: &str) {
 // ── 逻辑尺寸 ──────────────────────────────────────────────────────────
 const W: i32 = 560;
 const H: i32 = 528; // 主页高度
-const H_SET: i32 = H; // 设置页高度
+const H_SET: i32 = 456; // 设置页高度
 const PAD: i32 = 24;
 const BTN_H: i32 = 46;
 const BTN_GAP: i32 = 12;
@@ -400,9 +400,7 @@ enum Action {
     ToggleAutostart,
     ToggleMinimize,
     ToggleMcp,
-    ToggleTelemetry,
     EditPort,
-    EditEndpoint,
     SaveCfg,
     ResetCfg,
     OpenCfg,
@@ -984,7 +982,6 @@ unsafe fn do_action(hwnd: Hwnd, app: &mut App, action: Action) {
             UpdateWindow(hwnd);
             match patch::apply(&app.target, &app.d, false, false, true, false, false, false, &[], &[]) {
                 Ok((patch::ApplyOutcome::Patched { hits, .. }, _plan, stats)) => {
-                    crate::telemetry::send(&app.cfg,hits,stats.menu_ok as usize,stats.dlg_ok as usize);
                     let cache=if crate::is_uv4(&app.target){ reg::suspend().err() }else{None};
                     app.msg = format!(
                         "完成：替换 {} 条界面文字（菜单 {}/{} · 对话框 {}/{} · 字符串 {}/{}）。\
@@ -1082,21 +1079,22 @@ unsafe fn do_action(hwnd: Hwnd, app: &mut App, action: Action) {
             app.edit=None;
             app.msg.clear();
             app.layout();
+            let h = app.scale(if app.page==1 {H_SET} else {H});
+            SetWindowPos(hwnd,0,0,0,app.scale(W),h,0x0006);
         }
-        Action::ToggleAutostart | Action::ToggleMinimize | Action::ToggleMcp | Action::ToggleTelemetry => {
+        Action::ToggleAutostart | Action::ToggleMinimize | Action::ToggleMcp => {
             let c=&mut app.pending;
             match action {
                 Action::ToggleAutostart=>c.autostart=!c.autostart,
                 Action::ToggleMinimize=>c.minimize_to_tray=!c.minimize_to_tray,
-                Action::ToggleMcp=>c.mcp_enabled=!c.mcp_enabled,
-                _=>c.telemetry_enabled=!c.telemetry_enabled,
+                _=>c.mcp_enabled=!c.mcp_enabled,
             }
             app.feedback(0,"点击「保存设置」后生效，返回将放弃未保存的修改。");
         }
-        Action::EditPort | Action::EditEndpoint => {
+        Action::EditPort => {
             app.edit=Some(action);
             app.focus=Some(action);
-            app.edit_buf=if action==Action::EditPort{app.pending.mcp_port.to_string()}else{app.pending.telemetry_endpoint.clone()};
+            app.edit_buf=app.pending.mcp_port.to_string();
             app.select_all=true;
             app.feedback(0,"输入或粘贴新值，Enter 确认，Esc 取消本次输入。");
             SetFocus(hwnd);
@@ -1283,22 +1281,14 @@ fn parse_port(value:&str)->Option<u16>{
 
 fn commit_edit(app:&mut App)->bool {
     let Some(a)=app.edit else {return true;};
+    if a!=Action::EditPort {app.edit=None;return true;}
     let value=app.edit_buf.trim();
-    if a==Action::EditPort {
-        let Some(port)=parse_port(value) else{
-            app.feedback(3,"端口应为 1 到 65535 之间的整数。");
-            app.select_all=true;
-            return false;
-        };
-        app.pending.mcp_port=port;
-    } else {
-        if !value.is_empty() && !crate::telemetry::valid_endpoint(value) {
-            app.feedback(3,"请输入有效的 HTTPS 地址，或留空。");
-            app.select_all=true;
-            return false;
-        }
-        app.pending.telemetry_endpoint=value.into();
-    }
+    let Some(port)=parse_port(value) else{
+        app.feedback(3,"端口应为 1 到 65535 之间的整数。");
+        app.select_all=true;
+        return false;
+    };
+    app.pending.mcp_port=port;
     app.edit=None;
     app.feedback(0,"点击「保存设置」后生效，返回将放弃未保存的修改。");
     true
@@ -1306,9 +1296,6 @@ fn commit_edit(app:&mut App)->bool {
 
 fn save_settings(app:&mut App)->Result<(),String>{
     let next=&app.pending;
-    if !next.telemetry_endpoint.is_empty() && !crate::telemetry::valid_endpoint(&next.telemetry_endpoint){
-        return Err("统计地址需为 HTTPS 链接，留空则不上报。".into());
-    }
     let want=if app.reset || next.mcp_enabled!=app.cfg.mcp_enabled {next.mcp_enabled}
         else {app.server.is_some() || next.mcp_enabled};
     // 先占用新端口。端口不可用时，原监听和配置均不受影响。

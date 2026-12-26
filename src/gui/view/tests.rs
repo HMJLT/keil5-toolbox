@@ -75,17 +75,18 @@ fn render_docs(){
     }
     let dir=PathBuf::from(std::env::var_os("KEIL_PREVIEW_DIR").unwrap());
     let mut a=example();
-    let (w,h)=(a.scale(W),a.scale(H));
-    let bytes=(w*h*4) as u32;
+    let w=a.scale(W);
     unsafe {
         rebuild_fonts(&mut a);
         let dc=CreateCompatibleDC(0);
-        let info=[40,w as u32,h as u32,0x0020_0001,0,bytes,0,0,0,0];
-        let mut pixels=std::ptr::null_mut();
-        let dib=CreateDIBSection(dc,info.as_ptr(),0,&mut pixels,0,0);
-        assert_ne!(dib,0);
-        let old=SelectObject(dc,dib);
         for (page,name) in [(0,"screenshot.bmp"),(1,"settings.bmp")] {
+            let h=a.scale(if page==0{H}else{H_SET});
+            let bytes=(w*h*4) as u32;
+            let info=[40,w as u32,h as u32,0x0020_0001,0,bytes,0,0,0,0];
+            let mut pixels=std::ptr::null_mut();
+            let dib=CreateDIBSection(dc,info.as_ptr(),0,&mut pixels,0,0);
+            assert_ne!(dib,0);
+            let old=SelectObject(dc,dib);
             a.page=page;
             a.layout();
             frame(dc,&a,w,h);
@@ -96,9 +97,9 @@ fn render_docs(){
             }
             buf.extend_from_slice(std::slice::from_raw_parts(pixels,bytes as usize));
             std::fs::write(dir.join(name),buf).unwrap();
+            SelectObject(dc,old);
+            DeleteObject(dib);
         }
-        SelectObject(dc,old);
-        DeleteObject(dib);
         DeleteDC(dc);
         for f in [a.f_title,a.f_status,a.f_body,a.f_small]{DeleteObject(f);}
     }
