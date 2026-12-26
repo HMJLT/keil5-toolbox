@@ -9,8 +9,8 @@ static TOOL_LOCK: Mutex<()> = Mutex::new(());
 
 fn field_type(name: &str) -> &'static str {
     match name {
-        "confirm" => "boolean",
-        "timeout" | "start_line" | "end_line" | "max" | "max_files" | "lines" => "integer",
+        "confirm" | "create_dirs" | "register" | "overwrite" => "boolean",
+        "timeout" | "start_line" | "end_line" | "max" | "max_files" | "lines" | "limit" => "integer",
         _ => "string",
     }
 }
@@ -20,6 +20,9 @@ fn required(name: &str) -> &'static [&'static str] {
         "keil_sread" => &["file"],
         "keil_ssearch" => &["pattern"],
         "keil_flash" => &["confirm"],
+        "keil_write" => &["file", "content"],
+        "keil_edit" => &["file", "start_line", "end_line", "new_content"],
+        "keil_scaffold" => &["name"],
         _ => &[],
     }
 }
@@ -138,10 +141,18 @@ fn call_tool(id: J, params: &J) -> String {
     let Ok(_guard) = TOOL_LOCK.try_lock() else {
         return error(id, -32000, "Another tool is running");
     };
+    let started = std::time::Instant::now();
     let (is_error, text) = match (t.f)(args) {
         Ok(s) => (false, s),
         Err(e) => (true, format!("执行失败：{e}")),
     };
+    super::audit::record(
+        name,
+        args,
+        !is_error,
+        text.len(),
+        started.elapsed().as_millis(),
+    );
     envelope(
         id,
         "result",

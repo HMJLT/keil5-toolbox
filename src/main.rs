@@ -198,7 +198,7 @@ const USAGE: &str = r#"Keil5 Toolbox {version}  ·  by humu
   keil-cn export --out 文件.tsv           导出翻译模板
   keil-cn check                          检查字典哪些条目在本 exe 里真正命中
   keil-cn state [--off|--on]             查看/挂起/恢复 µVision 的菜单布局缓存
-  keil-cn mcp                            MCP 服务（stdio，20 个工具）
+  keil-cn mcp                            MCP 服务（stdio，24 个工具）
   keil-cn mcp --http [--port 8787]       仅本机 HTTP，POST /mcp
   keil-cn --version                      显示版本
 

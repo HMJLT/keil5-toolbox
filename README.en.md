@@ -2,9 +2,9 @@
 
 # Keil5 Toolbox
 
-Keil5 Toolbox is a Windows utility for engineers working with Keil µVision 5. It can translate the IDE’s menus, context menus and dialogs into Simplified Chinese. It also provides a Model Context Protocol (MCP) server for inspecting, building and debugging `.uvprojx` projects. **You can use the server with the original English IDE.**
+Keil5 Toolbox is a Windows utility for engineers working with Keil µVision 5. It can translate the IDE’s menus, context menus and dialogs into Simplified Chinese. It also provides a Model Context Protocol (MCP) server that gives an AI client full control of a `.uvprojx` project: create and edit sources, build incrementally or fully, read complete diagnostics, flash, and audit every call. **You can use the server with the original English IDE.**
 
-[Download Keil5Toolbox.exe](https://github.com/HMJLT/keil5-toolbox/releases/download/v2.2.2/Keil5Toolbox.exe) · [SHA-256 checksum](https://github.com/HMJLT/keil5-toolbox/releases/download/v2.2.2/Keil5Toolbox.exe.sha256) · [v2.2.2 release notes](https://github.com/HMJLT/keil5-toolbox/releases/tag/v2.2.2)
+[Download Keil5Toolbox.exe](https://github.com/HMJLT/keil5-toolbox/releases/download/v2.3.0/Keil5Toolbox.exe) · [SHA-256 checksum](https://github.com/HMJLT/keil5-toolbox/releases/download/v2.3.0/Keil5Toolbox.exe.sha256) · [v2.3.0 release notes](https://github.com/HMJLT/keil5-toolbox/releases/tag/v2.3.0)
 
 <img src="https://img.shields.io/github/downloads/HMJLT/keil5-toolbox/total?style=flat-square&label=downloads" alt="Total downloads">
 
@@ -65,15 +65,20 @@ If a checksum fails or the program has changed since backup, keep the current fi
       "command": "C:\\Tools\\Keil5Toolbox.exe",
       "args": ["mcp"],
       "env": {
-        "KEIL_UV4": "C:\\Keil_v5\\UV4\\UV4.exe",
-        "KEIL_PROJECT": "C:\\Firmware\\MDK-ARM\\app.uvprojx"
+        "KEIL_UV4": "C:\\Keil_v5\\UV4\\UV4.exe"
       }
     }
   }
 }
 ```
 
-Start with `keil_doctor` and `keil_project` to check the IDE path, project and target names. An explicit `project` argument overrides `KEIL_PROJECT`. Install the compiler, device packs and probe drivers required by your project.
+Start with `keil_doctor` and `keil_project` to check the IDE path, project and target names. **The project is never configured through the environment.** Every call passes it explicitly:
+
+```json
+{"name":"keil_build","arguments":{"project":"C:\\Firmware\\MDK-ARM\\app.uvprojx"}}
+```
+
+Install the compiler, device packs and probe drivers required by your project.
 
 **For a local HTTP client**, use **启动服务** (Start service) in the GUI or run the following command.
 
@@ -83,7 +88,7 @@ Start with `keil_doctor` and `keil_project` to check the IDE path, project and t
 
 Send JSON-RPC requests to `POST http://127.0.0.1:8787/mcp` with `Content-Type: application/json` and a content length. The server returns JSON responses and accepts notifications with HTTP 202. It has no SSE transport. `GET /` shows service status.
 
-### All 20 tools
+### All 24 tools
 
 | Task | Tools |
 | --- | --- |
@@ -92,12 +97,16 @@ Send JSON-RPC requests to `POST http://127.0.0.1:8787/mcp` with `Content-Type: a
 | Build and clean | `keil_build`, `keil_rebuild`, `keil_clean` |
 | Review compiler and linker output | `keil_errors`, `keil_explain`, `keil_last_log`, `keil_audit` |
 | Read and search sources | `keil_sread`, `keil_ssearch` |
+| Write sources | `keil_write`, `keil_edit`, `keil_scaffold` |
+| Audit MCP usage | `keil_requests` |
 | Static review | `keil_review` |
 | Launch µVision and operate a target | `keil_open`, `keil_debug`, `keil_flash` |
 
-**Grant access only to trusted clients.** Tools run with your Windows permissions. `KEIL_PROJECT` sets a default path and imposes no filesystem boundary. The HTTP listener binds to loopback and has no client authentication. Other local processes can call it. Stop it when idle and avoid forwarding the port.
+**Grant access only to trusted clients.** Tools run with your Windows permissions. The HTTP listener binds to loopback and has no client authentication. Other local processes can call it. Stop it when idle and avoid forwarding the port.
 
-No tool writes project files or source code. Builds and rebuilds produce the artefacts the toolchain normally writes, cleaning removes intermediates, and debug scripts can affect connected hardware. Require approval in your client before invoking those tools.
+`keil_write` and `keil_edit` modify source files. Each write stores the original bytes in `.keil-mcp-backups` beside the file, and a file changed by another process during the write is left untouched. `keil_write` and `keil_scaffold` can also register a new file in the target's `.uvprojx` group, with a backup of the project file. Builds and rebuilds produce the artefacts the toolchain normally writes, cleaning removes intermediates, and debug scripts can affect connected hardware. Require approval in your client before invoking those tools.
+
+Diagnostics are returned in full: `keil_build` and `keil_errors` list every error and warning rather than the first N. Each tool call is appended to `%ProgramData%\Keil5Toolbox\mcp.log` and can be read back with `keil_requests`.
 
 `keil_flash` requires the JSON boolean `"confirm": true`. The client supplies this argument. Toolbox does not prompt a human again. Verify the project, target and attached board **before** authorizing the call. Success requires a zero exit code and programming followed by verification in the current run’s log.
 

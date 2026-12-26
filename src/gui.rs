@@ -1049,20 +1049,22 @@ unsafe fn do_action(hwnd: Hwnd, app: &mut App, action: Action) {
             InvalidateRect(hwnd, std::ptr::null(), 0);
         }
         Action::McpHelp => {
-            let body = wide(
+            let body = wide(&format!(
                 "AI 自动化接入（MCP）\n\n\
-                 这个 exe 本体就是一个 MCP 服务，内置 20 个工具：\n\
-                 编译 / 全量重编 / 清理 / 解析错误 / 解释错误码 /\n\
-                 读源码 / 改源码（自动备份）/ 搜源码 / 烧录 / 无头调试 /\n\
-                 打开工程 / 读日志 / 找工程 / 解析工程 / 环境自检 /\n\
-                 工程结构分类 / Flash-RAM 分区 / 模块依赖 / map 占用 / 编译审查\n\n\
+                 这个 exe 本体就是一个 MCP 服务，内置 {} 个工具：\n\
+                 读工程 / 解析工程 / 编译 / 全量重编 / 清理 / 完整错误 /\n\
+                 解释错误码 / 读源码 / 写源码（自动备份）/ 行级修改 /\n\
+                 模块骨架 / 搜源码 / 烧录 / 无头调试 / 编译日志 /\n\
+                 请求日志 / 结构分类 / Flash-RAM / 模块依赖 / map / 编译审查 / 静态复查\n\n\
                  三步接入：\n\
                  1）点「复制 AI 接入配置」\n\
-                 2）粘到 MCP 客户端（Claude Desktop、Cline、DeepSeek Harness 等）的 mcpServers 里\n\
-                 3）重启客户端，AI 就能改代码→编译→读错误→再改→烧录\n\n\
-                 手动启动服务：本程序 mcp\n\
-                 默认工程可用环境变量 KEIL_PROJECT 指定。",
-            );
+                 2）粘到 MCP 客户端（Claude Desktop、Cline 等）的 mcpServers 里\n\
+                 3）重启客户端，AI 就能建文件→写代码→编译→读错误→再改→烧录\n\n\
+                 项目由调用方在每次请求的 project 参数里给出，\n\
+                 不读环境变量、不自动搜索；源码改动前备份到 .keil-mcp-backups。\n\n\
+                 手动启动服务：本程序 mcp",
+                crate::mcp::TOOLS.len()
+            ));
             let cap = wide("AI 自动化接入");
             MessageBoxW(hwnd, body.as_ptr(), cap.as_ptr(), 0x0000_0040);
         }

@@ -149,53 +149,14 @@ pub fn uv4_path() -> Result<PathBuf, String> {
 
 pub(crate) fn find_project(a: &J) -> Result<PathBuf, String> {
     let explicit = s_arg(a, "project");
-    if !explicit.is_empty() {
-        let p = PathBuf::from(&explicit);
-        if p.is_file() {
-            return Ok(p);
-        }
-        return Err(format!("工程不存在：{}", explicit));
+    if explicit.trim().is_empty() {
+        return Err("缺少 project 参数：工程路径只能由调用方在请求里显式给出，本工具不读取环境变量、也不自动搜索".into());
     }
-    if let Ok(v) = std::env::var("KEIL_PROJECT") {
-        let p = PathBuf::from(v.trim());
-        if p.is_file() {
-            return Ok(p);
-        }
+    let p = PathBuf::from(explicit.trim());
+    if p.is_file() {
+        return Ok(p);
     }
-    // 当前目录往上找
-    let mut dir = std::env::current_dir().map_err(|e| e.to_string())?;
-    loop {
-        if let Some(hit) = scan_uvprojx(&dir) {
-            return Ok(hit);
-        }
-        if !dir.pop() {
-            break;
-        }
-    }
-    Err("附近找不到 .uvprojx，请传 project 参数或设 KEIL_PROJECT 环境变量".into())
-}
-
-fn scan_uvprojx(dir: &Path) -> Option<PathBuf> {
-    let rd = std::fs::read_dir(dir).ok()?;
-    let mut best: Option<PathBuf> = None;
-    for e in rd.flatten() {
-        let p = e.path();
-        if p.extension().map(|x| x.eq_ignore_ascii_case("uvprojx")).unwrap_or(false) {
-            best = Some(p);
-            break;
-        }
-        if p.is_dir() && best.is_none() {
-            if let Ok(sub) = std::fs::read_dir(&p) {
-                for e2 in sub.flatten() {
-                    let q = e2.path();
-                    if q.extension().map(|x| x.eq_ignore_ascii_case("uvprojx")).unwrap_or(false) {
-                        return Some(q);
-                    }
-                }
-            }
-        }
-    }
-    best
+    Err(format!("工程不存在：{}", p.display()))
 }
 
 /// 与字典和编辑器使用相同的 BOM、UTF-8、UTF-16 及 GBK 解码规则。
@@ -627,9 +588,10 @@ pub fn tool_doctor(a: &J) -> Result<String, String> {
         Err(e) => o.push(format!("  UV4.exe   : ✗ {}", e)),
     }
     match find_project(a) {
-        Ok(p) => o.push(format!("  默认工程  : {}  ✓", p.display())),
-        Err(e) => o.push(format!("  默认工程  : ✗ {}", e)),
+        Ok(p) => o.push(format!("  本次工程  : {}  ✓", p.display())),
+        Err(_) => o.push("  本次工程  : 未提供（每个请求都要在 project 参数里给出）".into()),
     }
+    o.push(format!("  工具数量  : {}（含源码写入与请求日志）", TOOLS.len()));
     o.push("  MCP 服务  : 内置 Rust 实现（无需 Python / pip）".into());
     Ok(o.join("\n"))
 }
@@ -788,9 +750,9 @@ fn build_impl(a: &J, mode: &str) -> Result<String, String> {
     if !info.build_time.is_empty() {
         o.push(format!("编译器计时：{}", info.build_time));
     }
-    let errs: Vec<&Diag> = info.diags.iter().filter(|d| d.sev == "error").take(15).collect();
+    let errs: Vec<&Diag> = info.diags.iter().filter(|d| d.sev == "error").collect();
     if !errs.is_empty() {
-        o.push("--- 错误（前 15 条）---".to_string());
+        o.push(format!("--- 错误 {} 条（完整）---", errs.len()));
         for d in errs {
             let loc = if d.line > 0 {
                 format!("{}({}:{})", d.file, d.line, d.col)
@@ -800,12 +762,15 @@ fn build_impl(a: &J, mode: &str) -> Result<String, String> {
             o.push(format!("  {}: {} {}", loc, d.code, d.msg));
         }
     }
-    let warns: Vec<&Diag> = info.diags.iter().filter(|d| d.sev == "warning").take(5).collect();
+    let warns: Vec<&Diag> = info.diags.iter().filter(|d| d.sev == "warning").collect();
     if !warns.is_empty() {
-        o.push("--- 警告（前 5 条）---".to_string());
-        for d in warns {
+        o.push(format!("--- 警告 {} 条（完整）---", warns.len()));
+        for d in warns.iter().take(300) {
             let loc = if d.line > 0 { format!("{}({})", d.file, d.line) } else { d.file.clone() };
             o.push(format!("  {}: {}", loc, d.msg));
+        }
+        if warns.len() > 300 {
+            o.push(format!("  ...其余 {} 条警告可用 keil_errors 查看", warns.len() - 300));
         }
     }
     if !extra.is_empty() {
@@ -860,8 +825,8 @@ pub fn tool_errors(a: &J) -> Result<String, String> {
         if info.output.is_empty() { "(无)" } else { &info.output }
     )];
     o.push(String::new());
-    o.push("【逐条】错误优先，最多 50 条".to_string());
-    for i in order.iter().take(50) {
+    o.push(format!("【逐条】错误优先，共 {} 条", order.len()));
+    for i in order.iter() {
         let d = &info.diags[*i];
         let loc = if d.line > 0 {
             format!("{}({}:{})", d.file, d.line, d.col)
@@ -869,9 +834,6 @@ pub fn tool_errors(a: &J) -> Result<String, String> {
             d.file.clone()
         };
         o.push(format!("  [{}] {} {} {}", d.sev, loc, d.code, d.msg));
-    }
-    if order.len() > 50 {
-        o.push(format!("  ...（其余 {} 条省略）", order.len() - 50));
     }
     if info.errors > 0 {
         let mut by_file: Vec<(String, usize)> = Vec::new();
@@ -952,9 +914,17 @@ fn check_file(a: &J) -> Result<PathBuf, String> {
     if f.is_empty() {
         return Err("缺少 file 参数".into());
     }
-    let p = PathBuf::from(&f);
+    let mut p = PathBuf::from(&f);
+    if p.is_relative() {
+        let proj = s_arg(a, "project");
+        if !proj.is_empty() {
+            if let Some(dir) = PathBuf::from(&proj).parent() {
+                p = dir.join(&p);
+            }
+        }
+    }
     if !p.is_file() {
-        return Err(format!("文件不存在：{}", f));
+        return Err(format!("文件不存在：{}", p.display()));
     }
     Ok(p)
 }
@@ -1037,6 +1007,10 @@ fn search_dir(dir: &Path, pat: &str, hits: &mut Vec<String>, limit: usize, depth
 
 mod flash;
 pub use flash::tool_flash;
+mod source_write;
+pub use source_write::{tool_edit, tool_scaffold, tool_write};
+mod audit;
+pub use audit::tool_requests;
 
 pub fn tool_open(a: &J) -> Result<String, String> {
     let proj = find_project(a)?;
@@ -1124,7 +1098,7 @@ pub struct ToolDef {
 pub const TOOLS: &[ToolDef] = &[
     ToolDef {
         name: "keil_doctor",
-        desc: "检查 Keil 环境：UV4.exe 是否可定位、默认工程、MCP 服务状态",
+        desc: "检查 Keil 环境：UV4.exe 可执行文件、MCP 服务状态、配置路径（工程一律由调用参数给出）",
         props: &[],
         f: tool_doctor,
     },
@@ -1137,14 +1111,14 @@ pub const TOOLS: &[ToolDef] = &[
     ToolDef {
         name: "keil_project",
         desc: "解析工程：Targets、芯片、Pack、CPU、分组、源文件清单",
-        props: &[("project", ".uvprojx 路径（可省）"), ("target", "Target 名（可省）")],
+        props: &[("project", ".uvprojx 路径（必填）"), ("target", "Target 名（可省）")],
         f: tool_project,
     },
     ToolDef {
         name: "keil_build",
-        desc: "增量编译，返回错误数/警告数/Code-RO-RW-ZI 尺寸/产物/前 15 条结构化错误",
+        desc: "增量编译，完整返回全部错误与警告 + Code/RO/RW/ZI 尺寸 + 产物路径（不截断，便于 AI 一次定位全部问题）",
         props: &[
-            ("project", ".uvprojx 路径"),
+            ("project", ".uvprojx 路径（必填，不读环境变量）"),
             ("target", "Target 名"),
             ("timeout", "超时秒数，默认 600"),
         ],
@@ -1152,21 +1126,21 @@ pub const TOOLS: &[ToolDef] = &[
     },
     ToolDef {
         name: "keil_rebuild",
-        desc: "全量重新编译（UV4 -r）",
-        props: &[("project", ".uvprojx"), ("target", "Target"), ("timeout", "超时秒数，默认 600")],
+        desc: "全量重新编译（UV4 -r），错误与警告同样完整返回",
+        props: &[("project", ".uvprojx（必填）"), ("target", "Target"), ("timeout", "超时秒数，默认 600")],
         f: tool_rebuild,
     },
     ToolDef {
         name: "keil_clean",
         desc: "清理中间文件（UV4 -c）",
-        props: &[("project", ".uvprojx"), ("target", "Target"), ("timeout", "超时秒数，默认 600")],
+        props: &[("project", ".uvprojx（必填）"), ("target", "Target"), ("timeout", "超时秒数，默认 600")],
         f: tool_clean,
     },
     ToolDef {
         name: "keil_errors",
-        desc: "把编译日志解析成结构化错误（文件/行/列/错误码/信息）",
+        desc: "把编译日志解析成结构化错误：错误/警告逐条完整列出（文件、行、列、错误码、原文），并给出文件/错误码聚合",
         props: &[
-            ("project", ".uvprojx"),
+            ("project", ".uvprojx（必填）"),
             ("log_path", "指定日志文件"),
             ("log_content", "直接给日志文本"),
         ],
@@ -1182,7 +1156,8 @@ pub const TOOLS: &[ToolDef] = &[
         name: "keil_sread",
         desc: "带行号读取源码",
         props: &[
-            ("file", "源文件路径"),
+            ("file", "源文件路径（绝对，或相对 project 目录）"),
+            ("project", ".uvprojx，用于解析相对路径"),
             ("start_line", "起始行"),
             ("end_line", "结束行"),
         ],
@@ -1193,6 +1168,53 @@ pub const TOOLS: &[ToolDef] = &[
         desc: "在源码里按关键字搜索（不区分大小写）",
         props: &[("pattern", "关键字"), ("path", "根目录"), ("max", "最多条数")],
         f: tool_ssearch,
+    },
+    ToolDef {
+        name: "keil_write",
+        desc: "写源码：整文件创建或覆盖，改动前自动备份到 .keil-mcp-backups，保留原编码/换行（新文件默认 UTF-8 BOM + CRLF）；register 为真时把文件登记进 .uvprojx 分组",
+        props: &[
+            ("project", ".uvprojx，用于解析相对路径与登记"),
+            ("file", "目标源文件：绝对路径，或相对工程目录"),
+            ("content", "完整文件内容"),
+            ("encoding", "keep/utf8/utf8-bom/gbk，默认 keep（新文件 utf8-bom）"),
+            ("eol", "keep/crlf/lf，默认 keep（新文件 crlf）"),
+            ("register", "true=登记进工程，默认给了 project 就登记"),
+            ("group", "目标分组名，默认第一个分组"),
+        ],
+        f: tool_write,
+    },
+    ToolDef {
+        name: "keil_edit",
+        desc: "按行替换源码（省 token 的精确改动）：把 start_line..end_line 换成 new_content，自动备份并保留原编码与换行",
+        props: &[
+            ("project", ".uvprojx，用于解析相对路径"),
+            ("file", "源文件路径"),
+            ("start_line", "起始行（1 起）"),
+            ("end_line", "结束行（含）"),
+            ("new_content", "替换内容，空字符串表示删除这些行"),
+        ],
+        f: tool_edit,
+    },
+    ToolDef {
+        name: "keil_scaffold",
+        desc: "生成带注释的模块骨架：module=头文件+源文件、header、source、main；可自动登记进工程分组，适合从零起新模块",
+        props: &[
+            ("project", ".uvprojx，用于默认目录与登记"),
+            ("dir", "输出目录（绝对路径或相对工程目录）"),
+            ("name", "模块名，如 sensor"),
+            ("kind", "module/header/source/main，默认 module"),
+            ("brief", "一句话模块说明，写进文件头注释"),
+            ("group", "登记到哪个分组，默认第一个分组"),
+            ("register", "true=登记进工程，默认给了 project 就登记"),
+            ("overwrite", "true=允许覆盖已存在文件"),
+        ],
+        f: tool_scaffold,
+    },
+    ToolDef {
+        name: "keil_requests",
+        desc: "读 MCP 请求日志：每次工具调用的时间、工具、成败、耗时、返回字节数与关键路径参数（日志在配置文件同目录 mcp.log）",
+        props: &[("tool", "只看某个工具的记录"), ("limit", "最多条数，默认 60")],
+        f: tool_requests,
     },
     ToolDef {
         name: "keil_flash",
@@ -1344,22 +1366,13 @@ fn validate_transport_flags() {
 // ============================================================ GUI 用的小工具
 
 /// 生成可直接粘进 MCP 客户端配置的 JSON 片段。
-/// 找得到工程就把 KEIL_PROJECT 写进去；找不到就省略这一段，避免让用户去改一个假路径。
+/// 工程路径不进环境变量：每次调用由客户端在参数里给出。
 pub fn client_config(exe: &Path) -> String {
     let exe_s = exe.display().to_string().replace('\\', "\\\\");
-    match find_project(&J::Obj(vec![])) {
-        Ok(p) => {
-            let proj = p.display().to_string().replace('\\', "\\\\");
-            format!(
-                "{{\n  \"mcpServers\": {{\n    \"keil\": {{\n      \"command\": \"{}\",\n      \"args\": [\"mcp\"],\n      \"env\": {{ \"KEIL_PROJECT\": \"{}\" }}\n    }}\n  }}\n}}",
-                exe_s, proj
-            )
-        }
-        Err(_) => format!(
-            "{{\n  \"mcpServers\": {{\n    \"keil\": {{\n      \"command\": \"{}\",\n      \"args\": [\"mcp\"]\n    }}\n  }}\n}}",
-            exe_s
-        ),
-    }
+    format!(
+        "{{\n  \"mcpServers\": {{\n    \"keil\": {{\n      \"command\": \"{}\",\n      \"args\": [\"mcp\"]\n    }}\n  }}\n}}",
+        exe_s
+    )
 }
 
 /// 自检：直接调 doctor，给 GUI 一个可显示的结果

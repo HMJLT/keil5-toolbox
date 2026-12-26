@@ -7,7 +7,7 @@
 <p>Keil µVision 5 界面本地化与 STM32 工具链自动化，单个 Windows 可执行文件。</p>
 
 <p>
-<a href="https://github.com/HMJLT/keil5-toolbox/releases/latest"><img src="https://img.shields.io/badge/release-v2.2.3-0A84FF?style=flat-square" alt="Release"></a>
+<a href="https://github.com/HMJLT/keil5-toolbox/releases/latest"><img src="https://img.shields.io/badge/release-v2.3.0-0A84FF?style=flat-square" alt="Release"></a>
 <img src="https://img.shields.io/github/downloads/HMJLT/keil5-toolbox/total?style=flat-square&label=downloads" alt="Downloads">
 <img src="https://img.shields.io/badge/Rust-2021-000000?style=flat-square&logo=rust&logoColor=white" alt="Rust">
 <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square&logo=windows&logoColor=white" alt="Windows">
@@ -27,11 +27,11 @@
 Keil5 Toolbox 处理 µVision 5 工程开发中的两项独立需求：
 
 1. **界面本地化** —— 将 `UV4.exe` 内的菜单、右键菜单、对话框与字符串表替换为中文，采用等长字节覆盖，不修改 PE 结构，可完整还原。
-2. **工具链自动化** —— 以 [Model Context Protocol](https://modelcontextprotocol.io/) 服务形式暴露 20 个工具，使 AI 客户端可以解析工程、编译、读取并解释错误、静态复查源码、烧录与调试，并输出 Flash/RAM 占用、模块依赖、链接映射等工程分析结果。工具链全程只读：不写入工程文件，也不修改任何源码。
+2. **工具链自动化** —— 以 [Model Context Protocol](https://modelcontextprotocol.io/) 服务形式暴露 24 个工具，覆盖工程解析、源码写入、增量/全量编译、完整诊断回传、烧录、无头调试与静态复查，并输出 Flash/RAM 占用、模块依赖、链接映射与请求日志。项目路径仅由调用方在 `project` 参数中给出，服务端不读环境变量、不自动搜索；源码改动前写入 `.keil-mcp-backups`，可在需要时逐文件回退。
 
 程序为单文件 Rust 实现，无第三方 crate、无运行时依赖，不释放脚本或子进程解释器。
 
-**已核验数据**：汉化命中 3,092 条资源字符串（菜单 40/40、对话框 241/246、字符串表 259/259）；`verify` 逐字节比对结果为槽位外改动 0 字节，目标文件长度 12,765,464 字节保持不变；产物 747,520 字节。
+**已核验数据**：汉化命中 3,092 条资源字符串（菜单 40/40、对话框 241/246、字符串表 259/259）；`verify` 逐字节比对结果为槽位外改动 0 字节，目标文件长度 12,765,464 字节保持不变；产物 781,824 字节。
 
 ---
 
@@ -73,7 +73,21 @@ Keil5 Toolbox 处理 µVision 5 工程开发中的两项独立需求：
 | 编译审查 | 错误与警告分别按类型、文件聚合，标出首条错误与收敛优先级 |
 | 静态复查 | 按规则扫描源码，报告越界拷贝、条件赋值、中断内阻塞调用、动态内存、头文件保护缺失、遗留标记 |
 
-静态复查只读取文件并输出报告，不提供写回接口；源码的修改由开发者或客户端完成。
+静态复查输出报告，不直接改源码；需要修复时由 AI 调用 `keil_write` / `keil_edit` 写入，改动前自动备份。
+
+### 工程接管与写入
+
+| 项目 | 说明 |
+| --- | --- |
+| 项目来源 | 每次请求在 `project` 参数中给出 `.uvprojx` 绝对路径；不接受环境变量与自动搜索 |
+| 新建源码 | `keil_write` 创建或覆盖整文件，保留原编码与换行；新文件默认 UTF-8 BOM + CRLF |
+| 局部修改 | `keil_edit` 按行区间替换，适合小改动与补丁式修复 |
+| 模块骨架 | `keil_scaffold` 生成带文件头注释、头文件保护与初始化函数的 `.c/.h` 对 |
+| 工程登记 | 新文件可自动写入 `.uvprojx` 分组（`FileType` 按扩展名判定），无需手工在 IDE 添加 |
+| 备份 | 所有写入与工程文件修改先存 `.keil-mcp-backups`，命名含进程号与纳秒时间戳 |
+| 并发保护 | 写入期间复核文件未被外部修改，发现变化即放弃替换 |
+| 诊断回传 | `keil_build` / `keil_errors` 完整返回全部错误与警告，不做条数截断 |
+| 请求日志 | 每次工具调用追加到 `%ProgramData%\Keil5Toolbox\mcp.log`，`keil_requests` 可检索 |
 
 ### MCP 接口
 
@@ -86,11 +100,16 @@ Keil5 Toolbox 处理 µVision 5 工程开发中的两项独立需求：
   "mcpServers": {
     "keil": {
       "command": "C:\\path\\to\\Keil5Toolbox.exe",
-      "args": ["mcp"],
-      "env": { "KEIL_PROJECT": "E:\\project\\MDK-ARM\\app.uvprojx" }
+      "args": ["mcp"]
     }
   }
 }
+```
+
+工程不写入客户端配置。每次工具调用在 `arguments.project` 中给出 `.uvprojx` 路径，例如：
+
+```json
+{"name":"keil_build","arguments":{"project":"E:\\project\\MDK-ARM\\app.uvprojx"}}
 ```
 
 **HTTP**（工具常驻，端口可在设置页修改）：
@@ -137,26 +156,30 @@ keil5-toolbox check                    自检
 
 | 工具 | 说明 |
 | --- | --- |
-| `keil_doctor` | 环境自检：Keil 安装、编译器、工程路径可用性 |
-| `keil_discover` | 递归扫描目录，定位 `.uvprojx` |
+| `keil_doctor` | 环境自检：UV4 可执行文件、配置路径、当前工具数量 |
+| `keil_discover` | 在指定目录内递归定位 `.uvprojx`（仅显式目录，不参与默认工程选择） |
 | `keil_project` | 解析器件型号、Pack、分组与文件树 |
 
 ### 编译 · BUILD
 
 | 工具 | 说明 |
 | --- | --- |
-| `keil_build` | 增量编译（`UV4 -b`） |
+| `keil_build` | 增量编译（`UV4 -b`），完整返回全部错误与警告 |
 | `keil_rebuild` | 全量重编（`-r`） |
 | `keil_clean` | 清理产物（`-c`） |
-| `keil_errors` | 逐条解析 armclang 与链接器诊断 |
+| `keil_errors` | 逐条解析 armclang 与链接器诊断，不截断 |
 | `keil_explain` | 错误码说明与修复建议 |
 
 ### 源码 · SOURCE
 
 | 工具 | 说明 |
 | --- | --- |
-| `keil_sread` | 按区间读取源码，带行号 |
+| `keil_sread` | 按区间读取源码，带行号；相对路径按 `project` 解析 |
 | `keil_ssearch` | 工程全文检索 |
+| `keil_write` | 整文件创建或覆盖，保留编码与换行，自动备份，可登记进 `.uvprojx` |
+| `keil_edit` | 行区间替换，自动备份，保留原编码 |
+| `keil_scaffold` | 生成带注释的模块骨架（`.c/.h`），可登记进工程 |
+| `keil_requests` | 读取 MCP 请求日志（时间、工具、成败、耗时、返回大小、关键参数） |
 
 ### 烧录与调试 · FLASH & DEBUG
 
@@ -221,9 +244,11 @@ Keil5Toolbox.exe
 │   ├── patch.rs        等长覆盖、备份、还原、校验
 │   └── dict/           内嵌中英对照字典（编译期 include_str!）
 ├── MCP 服务
-│   ├── mcp.rs          JSON-RPC、uvprojx 解析、构建日志解析、20 个工具
+│   ├── mcp.rs          JSON-RPC、uvprojx 解析、构建日志解析、24 个工具
 │   ├── httpsrv.rs      std::net 手写 HTTP/1.1，POST /mcp
-│   └── flow.rs         inventory / memory / modules / map / audit
+│   ├── source_write.rs 整文件写入 / 行级替换 / 模块骨架 / uvprojx 登记
+│   ├── audit.rs        MCP 请求日志（mcp.log）与检索
+│   └── flow.rs         inventory / memory / modules / map / audit / review
 └── 运行支撑
     └── config.rs       %ProgramData% 配置读写
 ```
@@ -246,9 +271,11 @@ cargo build --release
 - 环境：Windows 11，Keil MDK 5.38a，缩放 150%（DPI 144）
 - 汉化：3,092 条字符串命中，菜单 40/40，246 个对话框，`verify` 槽位外改动 0 字节
 - 界面：应用后启动 UV4，窗口标题正常，未出现 `The top level menu already exists`，顶层菜单与右键菜单均为中文
-- MCP：`GET /` 返回 200；`POST /mcp` 的 `tools/list` 返回 20 个工具；端口改至 9090 后服务随之迁移
+- MCP：`GET /` 返回 200；`POST /mcp` 的 `tools/list` 返回 24 个工具；端口改至 9090 后服务随之迁移
+- 闭环：`keil_scaffold` 建模块并登记进分组 → `keil_write` 写实现 → `keil_build` 返回全部诊断 → `keil_edit` 修复 → 重新编译 → `keil_flash` 烧录；`keil_requests` 可回放每次调用
+- 写入：60 条合成错误全部回传（旧版截断 50 条）；文件与 `.uvprojx` 修改均生成 `.keil-mcp-backups` 备份
 - 工具链：对真实 RoboMaster 工程执行编译、烧录与调试；`keil_memory` 输出 Flash 89.4 KB / 1.00 MB、RAM 58.1 KB / 192 KB，与 Keil 构建输出一致
-- 产物：747,520 字节，SHA-256 `0560EFB082DB15C2D89E8C11022211050A27C9200DC2CD9C67539C0A66424852`
+- 产物：781,824 字节，SHA-256 `2DE925773005313B86ABD079AA528ECEF8BE820B7AA9702109BFE61011D694BE`
 
 ---
 

@@ -1,6 +1,6 @@
 [package]
 name = "keil5-toolbox"
-version = "2.2.3"
+version = "2.3.0"
 edition = "2021"
 description = "Keil uVision 5 UI localization + full STM32 workflow automation over MCP, in one dependency-free Rust binary"
 license = "MIT"
