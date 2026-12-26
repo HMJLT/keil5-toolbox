@@ -1,0 +1,17 @@
+# 构建产物
+/target/
+/dist/
+
+# 备份与中间文件
+*.bak
+*.log
+*.tmp
+dry*.txt
+ap*.txt
+
+# 本地脚本与实验文件
+/*.ps1
+/t_*.py
+/*.py
+/*.png
+/*.txt

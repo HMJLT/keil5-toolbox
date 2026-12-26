@@ -1,0 +1,25 @@
+# .rdata 窄字节界面字面量白名单（第三列写 sub 表示"允许出现在更长字符串内部"，且必须等长）
+# 这些是窗口标题、停靠窗格名、状态栏等"不是资源"的文字，只能按字节定点改。
+µVision	uVision	sub
+w:µVision	uVision	any
+Project	工程
+Build Output	编译输出
+Browser	浏览
+Code Coverage	代码覆盖
+Books	手册
+Functions	函数
+Templates	模板
+Source Browser	源码浏览
+Symbols	符号
+Logic Analyzer	逻辑分析仪
+Disassembly	反汇编
+System Viewer	系统查看器
+Error List	错误列表
+Trace	跟踪
+Registers	寄存器
+Output	输出
+Command	命令
+Utilities	实用工具
+Target	目标
+Debug	调试
+has not been properly closed due to source code translation for editor functionality such as dynamic syntax checking, code completion and browse information.\nFunctionality will be deactivated until next start.Module(s) which could cause problem:\n%s	由于源码翻译（动态语法检查、代码补全、浏览信息）未正常结束而关闭。\n本次启动将停用该功能。可能出问题的模块：\n%s

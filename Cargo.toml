@@ -1,0 +1,22 @@
+[package]
+name = "keil5-toolbox"
+version = "2.1.0"
+edition = "2021"
+description = "Keil uVision 5 UI localization + full STM32 workflow automation over MCP, in one dependency-free Rust binary"
+license = "MIT"
+authors = ["HUMU <humu0806@outlook.com>"]
+repository = "https://github.com/HMJLT/keil5-toolbox"
+readme = "README.md"
+keywords = ["keil", "mdk", "stm32", "mcp", "localization"]
+categories = ["development-tools"]
+
+[[bin]]
+name = "keil5-toolbox"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = "z"
+lto = true
+strip = true
+panic = "abort"
+codegen-units = 1

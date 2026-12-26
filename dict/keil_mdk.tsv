@@ -1,0 +1,2359 @@
+# keil-cn 内置字典（Keil MDK µVision 5.43）
+# 格式：英文<TAB>中文        # 开头为注释
+# 英文左侧含 & 与结尾 ... 都不影响匹配（工具会自动规范化），只是为了可读性照原文抄写。
+# 中文不要带 &，也不要带结尾 ...；工具会按原文自动补上 (&X) 和 ...
+
+## ========== 文件 File ==========
+&New...	新建(&N)...
+&New	新建
+&Open...	打开...
+&Open	打开
+&Close	关闭
+&Save	保存
+Save &As...	另存为
+Save A&ll	全部保存
+&Save All	全部保存
+&Print	打印
+P&rint Setup...	打印设置
+Print Pre&view	打印预览
+&Print Preview	打印预览
+E&xit	退出
+&Import	导入
+&Export	导出
+&Manage	管理
+&Project	工程
+&File	文件
+&Edit	编辑
+&View	视图
+&Project	工程
+Fl&ash	烧录
+&Debug	调试
+&Tools	工具
+&SVCS	版本
+&Window	窗口
+&Help	帮助
+&Options...	选项...
+Options...	选项...
+&Options	选项
+&Recent Projects	最近的工程
+Recent Projects	最近的工程
+&Recent Files	最近的文件
+&Close Project	关闭工程
+&Open Project...	打开工程...
+New Multi-Project &Workspace...	新建多工程工作区...
+&Multi-Project Workspace...	多工程工作区...
+&Save Project As...	工程另存为...
+Save Project to &CPRJ format	工程另存为 CPRJ 格式
+Save Project to csolution format	工程另存为 csolution 格式
+Save Project to c&solution format	工程另存为 csolution 格式
+&Import	导入
+Import Project from &CPRJ Format	从 CPRJ 格式导入工程
+&Project Items...	工程条目...
+&Manage Project Items...	管理工程条目...
+&Manage Multi-Project Workspace...	管理多工程工作区...
+&Project '%s' Project Items	工程“%s”条目
+Run-Time &Environment...	运行环境...
+&Select Software Packs...	选择软件包...
+&Reload Software Packs	重新加载软件包
+Reload Software Packs	重新加载软件包
+Pack &Installer...	包安装器...
+Mi&grate to Version 5 Format...	迁移到第 5 版格式...
+&Select Device for Target ...	为目标选择器件...
+&Select Device for Target...	为目标选择器件...
+Remo&ve Item	移除条目
+Remo&ve File '%s'	移除文件“%s”
+Remo&ve Group '%s' and its Files	移除组“%s”及其文件
+
+## ========== 构建 Build ==========
+&Buld	编译
+&Buid	编译
+&Build	编译
+&Build Target	编译目标
+&Rebuild	重新编译
+&Rebuild all target files	重新编译所有目标文件
+&Clean	清理
+&Clean Targets	清理目标
+Batc&h Build	批量编译
+Batch Buil&d	批量编译
+Batch Rebuild	批量重新编译
+Batch Clean	批量清理
+&Translate	编译单文件
+Stop b&uild	停止编译
+Rebuild selected project targets	重新编译选中的工程目标
+Clean selected project targets	清理选中的工程目标
+Build Output	编译输出
+Build Output Wi&ndow	编译输出窗口
+&Error List Window	错误列表窗口
+
+## ========== 烧录 Flash ==========
+&Download	下载
+&Erase	擦除
+&Configure Flash Tools...	配置烧录工具...
+&Configure Flash Menu Command	配置烧录菜单命令
+&Flash Download	烧录下载
+
+## ========== 调试 Debug ==========
+Start/Stop Debug Session	启动/停止调试
+&Start/Stop Debug Session	启动/停止调试
+&Reset CPU	复位 CPU
+Run	运行
+&Run	运行
+Stop	停止
+&Stop	停止
+Step	单步
+&Step	单步
+Step Over	单步跳过
+&Step Over	单步跳过
+Step Out	跳出
+&Step Out	跳出
+Run to Cursor Line	运行到光标行
+&Run to Cursor Line	运行到光标行
+Show Ne&xt Statement	显示下一条语句
+&Breakpoints...	断点...
+Breakpoint	断点
+&Insert/Remove Breakpoint	插入/删除断点
+I&nsert/Remove Breakpoint	插入/删除断点
+&Enable/Disable Breakpoint	使能/禁止断点
+Disable &All Breakpoints in current Target	禁止当前目标中的全部断点
+&Kill All Breakpoints in Current Target	删除当前目标中的全部断点
+Kill All Breakpoints in Active Project	删除当前工程中的全部断点
+Kill All Breakpoints in Multi-Project Workspace	删除多工程工作区中的全部断点
+&OS Support	操作系统支持
+Execut&ion Profiling	执行时间分析
+&Disabled	禁止
+Show &Time	显示时间
+Show &Calls	显示调用
+&Reset Information	复位信息
+Inline Assembl&y...	内嵌汇编...
+F&unction Editor (Open Ini File)...	函数编辑器（打开 ini 文件）...
+Debug Settin&gs...	调试设置...
+&System Analyzer	系统分析器
+Energy Measurement &without Debug	不调试时的功耗测量
+&Analysis Windows	分析窗口
+&Logic Analyzer	逻辑分析仪
+&Performance Analyzer	性能分析仪
+&Code Coverage	代码覆盖
+Trac&e	跟踪
+Trace &Data	跟踪数据
+Trace &Navigation	跟踪导航
+Trace &Exceptions	跟踪异常
+Event Counters	事件计数器
+&Instruction Trace	指令跟踪
+&Show Records in Disassembly	在反汇编中显示记录
+&Enable Trace Recording	使能跟踪记录
+&Toolbox Window	工具箱窗口
+System &Viewer	系统视图
+Periodic Window &Update	周期性窗口刷新
+Show Trace Data	显示跟踪数据
+Save Trace Log	保存跟踪日志
+Save Trace Log As	跟踪日志另存为
+
+## ========== 窗口 View ==========
+Status Bar	状态栏
+T&oolbars	工具栏
+&File Toolbar	文件工具栏
+&Edit Toolbar	编辑工具栏
+&Build Toolbar	编译工具栏
+&Debug Toolbar	调试工具栏
+&Project Window	工程窗口
+Boo&ks Window	图书窗口
+Functions Window	函数窗口
+Templates &Window	模板窗口
+Source &Browser Window	源码浏览器窗口
+F&ind In Files Window	在文件中查找窗口
+&Command Window	命令窗口
+&Disassembly Window	反汇编窗口
+Symbo&ls Window	符号窗口
+Re&gisters Window	寄存器窗口
+Call &Stack Window	调用栈窗口
+Watc&h Windows	观察窗口
+Watch &1	观察 1
+Watch &2	观察 2
+&Memory Windows	内存窗口
+Memory &1	内存 1
+Memory &2	内存 2
+Memory &3	内存 3
+Memory &4	内存 4
+Se&rial Windows	串口窗口
+&Debug (printf) Viewer	调试（printf）查看器
+&Symbol Window	符号窗口
+Memory Map	内存映射
+C&lose All	全部关闭
+&Split	拆分
+&Windows...	窗口...
+Windows...	窗口...
+&New Window	新建窗口
+&Cascade	层叠
+&Tile Horizontally	水平平铺
+&Tile Vertically	垂直平铺
+Arrange Icons	排列图标
+File View	文件视图
+Class View	类视图
+Output	输出
+Properties	属性
+&Properties	属性
+
+## ========== 编辑 Edit ==========
+&Undo	撤销
+&Redo	重做
+Cu&t	剪切
+&Cut	剪切
+&Copy	复制
+&Paste	粘贴
+&Delete	删除
+Select &All	全选
+&Select All	全选
+&Find...	查找...
+Find	查找
+Find Ne&xt	查找下一个
+Find Pre&vious	查找上一个
+&Replace...	替换...
+Find in Fi&les...	在文件中查找...
+Go To Line...	转到行...
+&Go To Line...	转到行...
+&Bookmarks	书签
+&Outlining	大纲
+Ad&vanced	高级
+&Advanced	高级
+&Configuration...	配置...
+C&onfiguration...	配置...
+Configuration	配置
+Toggle Text Editor/Configuration Wizard	切换文本编辑器/配置向导
+Co&mment Selection	注释选中内容
+Uncomm&ent Selection	取消注释选中内容
+&Indent Selection	增加缩进
+U&nindent Selection	减少缩进
+Indent &Selection with Text...	用文本缩进选中内容...
+Make &Uppercase	转为大写
+Make &Lowercase	转为小写
+&Tabify Selection	选中内容转为制表符
+Unta&bify Selection	选中内容转为空格
+Delete Trailing &White Space	删除行尾空白
+Delete &Horizontal White Space	删除水平空白
+&Cut Current Line	剪切当前行
+Navigate &Backwards	后退导航
+Navigate For&wards	前进导航
+Clear &All Bookmarks	清除全部书签
+&Insert Template	插入模板
+&Go to Function	转到函数
+Scan &Project Files	扫描工程文件
+&Close	关闭
+Reset Stop Watch (t1)	复位秒表（t1）
+Copy Comment to Clipboard	复制注释到剪贴板
+Show &Address	显示地址
+Show &Type	显示类型
+&Show All Outlining	展开全部大纲
+&Hide All Outlining	折叠全部大纲
+&Expand All Definitions	展开全部定义
+Collapse All &Definitions	折叠全部定义
+Collapse Current &Block	折叠当前块
+Collapse Current &Procedure	折叠当前过程
+Go To Declaration &of current Word	转到当前词的声明
+Go To Next Re&ference of current Word	转到当前词的下一个引用
+Go To &Previous Reference of current Word	转到当前词的上一个引用
+Show &All References of current Word	显示当前词的全部引用
+Refresh Source Browser View	刷新源码浏览器视图
+Go to &Definition of current Word	转到当前词的定义
+Go to Reference of current Word	转到当前词的引用
+Go To Declaration of current Word (only AC6)	转到当前词的声明（仅 AC6）
+Show All References of current Word (only AC6)	显示当前词的全部引用（仅 AC6）
+Refresh Source Browser View (only AC6)	刷新源码浏览器视图（仅 AC6）
+Update Source Browser Information	更新源码浏览器信息
+Update Source Browser Information (only AC6)	更新源码浏览器信息（仅 AC6）
+List Templates...	列出模板...
+&Hide	隐藏
+Show More Buttons	显示更多按钮
+Show Fewer Buttons	显示更少按钮
+More Buttons	更多按钮
+Full Screen	全屏
+Close Full Screen	关闭全屏
+Toolbar Options	工具栏选项
+&Add or Remove Buttons	添加或删除按钮
+
+## ========== 工具 Tools / 版本控制 ==========
+&Lint	检查
+&Customize Tools Menu...	自定义工具菜单...
+Configure &Merge Tool...	配置合并工具...
+&Configure Software Version Control...	配置软件版本控制...
+Analyze &All C/C++ Source Files	分析全部 C/C++ 源文件
+Anal&yze	分析
+Set-&up Static Code Analyzer...	设置静态代码分析器...
+Show the ULINKplus window	显示 ULINKplus 窗口
+&ULINKplus	ULINKplus
+
+## ========== 帮助 Help ==========
+&Open Books Window	打开图书窗口
+&Simulated Peripherals for '%s'	“%s”的仿真外设
+&Contact Support	联系支持
+Check for &Update	检查更新
+About	关于
+About µVision	关于 uVision
+Open Documentation	打开文档
+
+## ========== 通用按钮 / 标签 ==========
+OK	确定
+&OK	确定
+Cancel	取消
+&Cancel	取消
+Apply	应用
+&Apply	应用
+Help	帮助
+&Help	帮助
+Close	关闭
+Yes	是
+&Yes	是
+No	否
+&No	否
+Browse...	浏览...
+&Browse...	浏览...
+Browse	浏览
+&Browse	浏览
+Add	添加
+&Add	添加
+Add Files...	添加文件...
+&Add Files...	添加文件...
+Add File...	添加文件...
+&Add	添加
+Remove	移除
+&Remove	移除
+Remove Group	移除组
+&Remove Group	移除组
+Delete	删除
+&Delete	删除
+Edit...	编辑...
+&Edit...	编辑...
+Create...	创建...
+&Create...	创建...
+Settings	设置
+&Settings	设置
+Defaults	默认值
+&Defaults	默认值
+Default	默认
+&Default	默认
+None	无
+&None	无
+All	全部
+&All	全部
+<None>	<无>
+<Untitled>	<未命名>
+<unknown>	<未知>
+Name	名称
+Name:	名称：
+&Name:	名称：
+Type:	类型：
+&Type:	类型：
+Size	大小
+Size:	大小：
+Modified	修改时间
+File:	文件：
+&File:	文件：
+Folder:	文件夹：
+&Folder:	文件夹：
+Path:	路径：
+&Path:	路径：
+Target:	目标：
+&Target:	目标：
+Device:	器件：
+&Device:	器件：
+Vendor:	厂商：
+&Vendor:	厂商：
+Family:	系列：
+&Family:	系列：
+Description:	描述：
+&Description:	描述：
+Version:	版本：
+&Version:	版本：
+Status:	状态：
+&Status:	状态：
+Expires:	到期：
+&Expires:	到期：
+Code:	代码：
+&Code:	代码：
+Project:	工程：
+&Project:	工程：
+Group:	组：
+&Group:	组：
+Target	目标
+Targets	目标
+Groups	组
+Files	文件
+File	文件
+Folder	文件夹
+Project	工程
+Workspace	工作区
+Workspaces	工作区
+Description	描述
+Version	版本
+Status	状态
+OK	确定
+Cancel	取消
+
+## ========== Options for Target ==========
+Options for Target	目标选项
+Options for Target '%s'	目标“%s”选项
+&Device	器件
+&Target	目标
+&Output	输出
+&Listing	列表
+&User	用户
+&C/C++	C/C++
+C/C++	C/C++
+&Asm	汇编
+&Linker	链接器
+&Debug	调试
+&Utilities	工具
+Debug	调试
+Utilities	工具
+Use Simulator	使用仿真器
+&Use Simulator	使用仿真器
+Use:	使用：
+&Use:	使用：
+Settings	设置
+&Settings	设置
+Select Folder for Objects...	选择目标文件文件夹...
+Select Folder for Listings...	选择列表文件文件夹...
+Name of Executable:	可执行文件名：
+&Name of Executable:	可执行文件名：
+Create Executable	生成可执行文件
+&Create Executable	生成可执行文件
+Create HEX File	生成 HEX 文件
+&Create HEX File	生成 HEX 文件
+Debug Information	调试信息
+&Debug Information	调试信息
+Browse Information	浏览信息
+&Browse Information	浏览信息
+Create Library	生成库
+&Create Library	生成库
+Create Batch File	生成批处理文件
+&Create Batch File	生成批处理文件
+Page Width:	页宽：
+&Page Width:	页宽：
+Page Length:	页长：
+&Page Length:	页长：
+Assembler Listing	汇编列表
+C Compiler Listing	C 编译器列表
+C Preprocessor Listing	C 预处理器列表
+Linker Listing	链接器列表
+&Linker Listing	链接器列表
+Assembly Code	汇编代码
+&Assembly Code	汇编代码
+Symbols	符号
+&Symbols	符号
+Cross Reference	交叉引用
+&Cross Reference	交叉引用
+Size Info	大小信息
+&Size Info	大小信息
+Total Size Info	总大小信息
+&Total Size Info	总大小信息
+Static Call Graph	静态调用图
+&Static Call Graph	静态调用图
+Memory Map	内存映射
+&Memory Map	内存映射
+Preprocessor	预处理器
+&Preprocessor	预处理器
+Assemble Assembly Code	汇编汇编代码
+&Assemble Assembly Code	汇编汇编代码
+Include Assembly / Source Listing	包含汇编/源列表
+Macros	宏
+&Macros	宏
+Call Tree	调用树
+&Call Tree	调用树
+Pre-Build	编译前
+&Pre-Build	编译前
+Pre-Build Steps	编译前步骤
+&Pre-Build Steps	编译前步骤
+Post-Build	编译后
+&Post-Build	编译后
+Post-build Steps	编译后步骤
+&Post-build Steps	编译后步骤
+Run User Programs Before Build/Reuild	编译/重新编译前运行用户程序
+&Run User Programs Before Build/Reuild	编译/重新编译前运行用户程序
+Run User Programs After Build/Rebuild	编译/重新编译后运行用户程序
+&Run User Programs After Build/Rebuild	编译/重新编译后运行用户程序
+Before Compile C/C++ File	编译 C/C++ 文件前
+&Before Compile C/C++ File	编译 C/C++ 文件前
+Before Make	生成前
+&Before Make	生成前
+After Make	生成后
+&After Make	生成后
+Update Target before Debugging	调试前更新目标
+&Update Target before Debugging	调试前更新目标
+Run "Before Build" from Folder	从文件夹运行“编译前”命令
+&Run "Before Build" from Folder	从文件夹运行“编译前”命令
+Preprocessor Symbols	预处理符号
+&Preprocessor Symbols	预处理符号
+Define:	定义：
+&Define:	定义：
+Undefine:	取消定义：
+U&ndefine:	取消定义：
+Language / Code Generation	语言/代码生成
+&Language / Code Generation	语言/代码生成
+Optimization:	优化：
+&Optimization:	优化：
+Optimization	优化
+Level:	级别：
+&Level:	级别：
+Emphasis:	侧重：
+&Emphasis:	侧重：
+Warnings:	警告：
+&Warnings:	警告：
+C99 Mode	C99 模式
+&C99 Mode	C99 模式
+GNU extensions	GNU 扩展
+&GNU extensions	GNU 扩展
+Plain Char is Signed	char 为有符号
+&Plain Char is Signed	char 为有符号
+Short enums/wchar	短枚举/短 wchar
+&Short enums/wchar	短枚举/短 wchar
+One ELF Section per Function	每个函数一个 ELF 段
+&One ELF Section per Function	每个函数一个 ELF 段
+Split Load and Store Multiple	拆分多寄存器加载/存储
+&Split Load and Store Multiple	拆分多寄存器加载/存储
+Optimize for Time	优化时间
+&Optimize for Time	优化时间
+Execute-only Code	仅执行代码
+&Execute-only Code	仅执行代码
+Include Paths	包含路径
+&Include Paths	包含路径
+Misc Controls:	杂项控制：
+&Misc Controls:	杂项控制：
+Compiler control string	编译器控制字符串
+&Compiler control string	编译器控制字符串
+Assembler Option	汇编器选项
+&Assembler Option	汇编器选项
+Assemble	汇编
+&Assemble	汇编
+Conditional Assembly Control Symbols	条件汇编控制符号
+&Conditional Assembly Control Symbols	条件汇编控制符号
+Set:	设置：
+&Set:	设置：
+Reset:	复位：
+&Reset:	复位：
+Base Register:	基址寄存器：
+&Base Register:	基址寄存器：
+Read-Only Position Independent	只读位置无关
+&Read-Only Position Independent	只读位置无关
+Read-Write Position Independent	读写位置无关
+&Read-Write Position Independent	读写位置无关
+Thumb Mode	Thumb 模式
+&Thumb Mode	Thumb 模式
+Hardware ID	硬件 ID
+&Hardware ID	硬件 ID
+No Warnings	无警告
+&No Warnings	无警告
+Interworking	互操作
+&Interworking	互操作
+Assembler control string	汇编器控制字符串
+&Assembler control string	汇编器控制字符串
+Use Memory Layout from Target Dialog	使用目标对话框的内存布局
+&Use Memory Layout from Target Dialog	使用目标对话框的内存布局
+Make RW Sections Position Independent	读写段位置无关
+&Make RW Sections Position Independent	读写段位置无关
+Make RO Sections Position Independent	只读段位置无关
+&Make RO Sections Position Independent	只读段位置无关
+Don't Search Standard Libraries	不搜索标准库
+&Don't Search Standard Libraries	不搜索标准库
+Report 'might fail' Conditions as Errors	把“可能失败”报告为错误
+&Report 'might fail' Conditions as Errors	把“可能失败”报告为错误
+Scatter File	分散加载文件
+&Scatter File	分散加载文件
+Memory Layout...	内存布局...
+&Memory Layout...	内存布局...
+Misc controls:	杂项控制：
+&Misc controls:	杂项控制：
+Linker control string	链接器控制字符串
+&Linker control string	链接器控制字符串
+disable Warnings:	禁止警告：
+&disable Warnings:	禁止警告：
+X/O Base:	X/O 基址：
+&X/O Base:	X/O 基址：
+R/O Base:	R/O 基址：
+&R/O Base:	R/O 基址：
+R/W Base:	R/W 基址：
+&R/W Base:	R/W 基址：
+Load Application at Startup	启动时加载程序
+&Load Application at Startup	启动时加载程序
+Run to main()	运行到 main()
+&Run to main()	运行到 main()
+Restore Debug Session Settings	恢复调试会话设置
+&Restore Debug Session Settings	恢复调试会话设置
+Breakpoints	断点
+&Breakpoints	断点
+Toolbox	工具箱
+&Toggle	切换
+Watch Windows	观察窗口
+&Watch Windows	观察窗口
+CPU DLL: Parameter:	CPU DLL：参数：
+&CPU DLL: Parameter:	CPU DLL：参数：
+Driver DLL: Parameter:	驱动 DLL：参数：
+&Driver DLL: Parameter:	驱动 DLL：参数：
+Dialog DLL: Parameter:	对话框 DLL：参数：
+&Dialog DLL: Parameter:	对话框 DLL：参数：
+Initialization File:	初始化文件：
+&Initialization File:	初始化文件：
+Trace	跟踪
+&Trace	跟踪
+Enable	使能
+&Enable	使能
+Core Clock:	内核时钟：
+&Core Clock:	内核时钟：
+Set Softbreak instructions	设置软断点指令
+&Set Softbreak instructions	设置软断点指令
+Use Target Driver for Flash Programming	使用目标驱动进行烧录
+&Use Target Driver for Flash Programming	使用目标驱动进行烧录
+Use External Tool for Flash Programming	使用外部工具进行烧录
+&Use External Tool for Flash Programming	使用外部工具进行烧录
+Command:	命令：
+&Command:	命令：
+Arguments:	参数：
+&Arguments:	参数：
+Init File:	初始化文件：
+&Init File:	初始化文件：
+Code Generation	代码生成
+&Code Generation	代码生成
+ARM Compiler:	ARM 编译器：
+&ARM Compiler:	ARM 编译器：
+Use default compiler version	使用默认编译器版本
+&Use default compiler version	使用默认编译器版本
+Use Cross-Module Optimization	跨模块优化
+&Use Cross-Module Optimization	跨模块优化
+Use Micro-LIB	使用 Micro-LIB
+&Use Micro-LIB	使用 Micro-LIB
+Big Endian	大端
+&Big Endian	大端
+Operating system:	操作系统：
+&Operating system:	操作系统：
+System Viewer File:	系统视图文件：
+&System Viewer File	系统视图文件
+Use Custom File	使用自定义文件
+&Use Custom File	使用自定义文件
+Read/Only Memory Areas	只读存储区
+&Read/Only Memory Areas	只读存储区
+Read/Write Memory Areas	读写存储区
+&Read/Write Memory Areas	读写存储区
+on-chip	片上
+off-chip	片外
+&on-chip	片上
+&off-chip	片外
+Start	起始
+Start:	起始：
+&Start	起始
+Size	大小
+Size:	大小：
+&Size	大小
+Reset	复位
+&Reset	复位
+Import...	导入...
+&Import...	导入...
+default	默认
+Default	默认
+Import	导入
+
+## ========== 对话框：Manage Project Items / RTE / 器件 / 授权 ==========
+Manage Project Items	管理工程条目
+Project Components	工程组件
+&Project Components	工程组件
+Manage Run-Time Environment	管理运行环境
+Software Component	软件组件
+&Software Component	软件组件
+Variant	变体
+&Variant	变体
+Version	版本
+&Version	版本
+Resolve	解决
+&Resolve	解决
+Validation Output	校验输出
+&Validation Output	校验输出
+Show Packs	显示软件包
+&Show Packs	显示软件包
+Select Packs	选择软件包
+&Select Packs	选择软件包
+Select Device for Target	为目标选择器件
+&Select Device for Target	为目标选择器件
+Software Packs	软件包
+&Software Packs	软件包
+License Management	授权管理
+&License Management...	授权管理...
+License &Management...	授权管理...
+Product:	产品：
+&Product:	产品：
+Computer ID (CID):	计算机 ID（CID）：
+&Computer ID (CID):	计算机 ID（CID）：
+Single-User License	单用户授权
+&Single-User License	单用户授权
+PSN:	PSN：
+&PSN:	PSN：
+Add LIC	添加授权码
+&Add LIC	添加授权码
+Get LIC via Internet...	通过 Internet 获取授权...
+&Get LIC via Internet...	通过 Internet 获取授权...
+Full license	完整授权
+Expires	到期
+Exit	退出
+Update	更新
+&Update	更新
+Install	安装
+&Install	安装
+Uninstall	卸载
+&Uninstall	卸载
+Next	下一步
+&Next	下一步
+Back	上一步
+&Back	上一步
+Finish	完成
+&Finish	完成
+Retry	重试
+&Retry	重试
+Ignore	忽略
+&Ignore	忽略
+Continue	继续
+&Continue	继续
+Copy	复制
+&Paste	粘贴
+Select	选择
+&Select	选择
+Select File	选择文件
+Select Directory	选择目录
+Select Program	选择程序
+Filter	过滤
+Filter:	过滤：
+&Filter:	过滤：
+Search	搜索
+&Search	搜索
+Replace	替换
+&Replace	替换
+Yes to All	全部是
+No to All	全部否
+&Yes to All	全部是
+&No to All	全部否
+Do not show this dialog again	不再显示此对话框
+&Do not show this dialog again	不再显示此对话框
+
+## ========== 常用提示信息 ==========
+Build target 'Target 1'	编译目标“Target 1”
+Rebuild target 'Target 1'	重新编译目标“Target 1”
+Program Size:	程序大小：
+Errors	错误
+Warnings	警告
+Error	错误
+Warning	警告
+Information	信息
+Ready	就绪
+Loading	正在加载
+Building	正在编译
+Linking	正在链接
+Compiling	正在编译
+Assembling	正在汇编
+Target not created	目标未生成
+Target created	目标已生成
+0 Errors	0 个错误
+
+## ========== 主菜单/工具栏（.rdata 实测原文）==========
+Options for Target...	目标选项
+Select Device for Target...	选择目标器件
+Device Database...	器件数据库
+Device &Options...	器件选项
+New µVision Project...	新建 uVision 工程
+New Project Workspace...	新建工程工作区
+Manage Multi-Project Workspace...	管理多工程工作区
+Clean Targets	清理目标
+Rebuild	重新编译
+Build	编译
+Translate	编译单文件
+Save All	全部保存
+Print...	打印
+Print Preview	打印预览
+Paste	粘贴
+Redo	重做
+Help Topics	帮助主题
+Split	拆分
+File Extensions, Books and Environment...	文件扩展名、图书与环境...
+Configuration...	配置...
+Customize Merge Tool...	自定义合并工具...
+Set-up PC-Lint...	设置 PC-Lint...
+Check for Update	检查更新
+Contact Support	联系支持
+Stop Build	停止编译
+Start/Stop Debug Session	启动/停止调试
+Step Out	跳出
+Enable/Disable Breakpoint	使能/禁止断点
+Insert/Remove Breakpoint	插入/删除断点
+Breakpoints...	断点...
+Go To Line...	转到行...
+Find in Files...	在文件中查找...
+Find Function	查找函数
+Quick Find	快速查找
+Current Target	当前目标
+Select Target	选择目标
+Set as Active Project	设为活动工程
+Set-up Logic Analyzer...	设置逻辑分析仪
+Setup Logic Analyzer	设置逻辑分析仪
+Window Layout	窗口布局
+Reset Window Layout	复位窗口布局
+Start All Outlining	展开全部大纲
+Collapse Current Comment	折叠当前注释
+Unindent Selection with Text...	用文本减少缩进...
+Indent Selection	增加缩进
+Refresh Source Browser View	刷新源码浏览器视图
+Remove Item	移除条目
+Modify Memory	修改内存
+Load Hex or Object file...	加载 HEX 或目标文件...
+Save Trace Log As	跟踪日志另存为
+Insert/Remove Bookmark	插入/删除书签
+Go to Next Bookmark	下一个书签
+Go to Previous Bookmark	上一个书签
+Clear All Bookmarks	清除全部书签
+Previous Pane	上一窗格
+Open Documentation	打开文档
+Manage Run-Time Environment	管理运行环境
+Select Software Packs...	选择软件包...
+Save Project to &CPRJ format	工程另存为 CPRJ 格式
+Save &Project to µVision3 format	工程另存为 uVision3 格式
+Save project in µVision4 format	工程另存为 uVision4 格式
+Multi-Project Workspace to µVision 3 format	多工程工作区转为 uVision 3 格式
+Active Project to µVision 3 format	活动工程转为 uVision 3 格式
+Active Project to CPRJ format	活动工程转为 CPRJ 格式
+Add Existing Files to Group...	向组中添加已有文件...
+Add New Item to Group	向组中添加新条目
+Include File Dependencies	包含文件依赖
+Show Source Code for current Address	显示当前地址的源码
+Show decimal values	显示十进制值
+Show Help for Simulated Peripherals	显示仿真外设帮助
+Batch Setup...	批量设置...
+Erase	擦除
+Reset Stop Watch (t1)	复位秒表（t1）
+Go to function	转到函数
+Debug Restore Views	调试视图恢复
+Build Output Window	编译输出窗口
+Build Toolbar	编译工具栏
+Symbols Window	符号窗口
+Call Stack Window	调用栈窗口
+Disassembly Window	反汇编窗口
+Source Browser Window	源码浏览器窗口
+Logic Analyzer Window	逻辑分析仪窗口
+Command Window	命令窗口
+System Viewer	系统视图
+Memory 4 Window	内存 4 窗口
+Watch 2 Window	观察 2 窗口
+Books Window	图书窗口
+Analysis Windows	分析窗口
+Performance Analyzer Window	性能分析仪窗口
+Serial 4	串口 4
+Trace Windows	跟踪窗口
+Memory Windows	内存窗口
+Serial Windows	串口窗口
+System Viewer Windows	系统视图窗口
+StatusBar	状态栏
+Caption Bar	标题栏
+
+## ========== Device / 器件对话框 ==========
+Vendor:	厂商：
+Device:	器件：
+Toolset:	工具集：
+Search:	搜索：
+Software Pack	软件包
+Pack:	包：
+URL:	网址：
+
+## ========== Options for Target · Output ==========
+Select Folder for &Objects...	选择目标文件夹...
+&Name of Executable:	可执行文件名：
+&Debug Information	调试信息
+Create Batch File	生成批处理文件
+Create HE&X File	生成 HEX 文件
+&HEX Format:	HEX 格式：
+St&art:	起始：
+E&nd:	结束：
+Bro&wse Information	浏览信息
+&FLASH Fill Byte:	FLASH 填充字节：
+Offse&t:	偏移：
+B&ig Endian	大端
+&HEX Format:	HEX 格式：
+Before Make:	生成前：
+Run &User Program #1:	运行用户程序 #1：
+Run User &Program #2:	运行用户程序 #2：
+After Make:	生成后：
+&Beep When Complete	完成后响铃
+&Start Debugging	开始调试
+&Run Target Debugger	运行目标调试器
+Run User Program #&1:	运行用户程序 #1：
+Run User Program #&2:	运行用户程序 #2：
+
+## ========== Options for Target · Listing ==========
+&Select Folder for Listings...	选择列表文件夹...
+Page &Width:	页宽：
+Pag&e Length:	页长：
+&Cross Reference	交叉引用
+Nopa&ging	不分页
+N&oterse	简要
+&Memory Map	内存映射
+Callgrap&h	调用图
+S&ymbols	符号
+Cross &Reference	交叉引用
+Size In&fo	大小信息
+&Totals Info	总计信息
+Unuse&d Sections Info	未使用段信息
+&Veneers Info	Veneer 信息
+High &Level Source	高级语言源码
+False Conditionals	假条件
+Assem&bly Code	汇编代码
+&Debugging Directives	调试伪指令
+Macro &Expansions	宏展开
+&Forms Processing	窗体处理
+&Symbols	符号
+
+## ========== Options for Target · C/C++ (AC6) ==========
+ Preprocessor Symbols 	预处理符号
+&Define:	定义：
+U&ndefine:	取消定义：
+ Language / Code Generation	语言/代码生成
+&Optimization:	优化：
+&Warnings:	警告：
+Language C:	C 语言：
+Language C++:	C++ 语言：
+No Auto Includes	不自动包含
+One &ELF Section per Function	每个函数一个 ELF 段
+Execute-only Code	仅执行代码
+Thum&b Mode	Thumb 模式
+&Split Load and Store Multiple	拆分多寄存器加载/存储
+Read-Onl&y Position Independent	只读位置无关
+&Read-Write Position Independent	读写位置无关
+&Plain Char is Signed	char 为有符号
+&Short enums/wchar	短枚举/短 wchar
+Link-Time Optimization	链接时优化
+Turn Warnings into Errors	把警告转为错误
+use RTTI	使用 RTTI
+Paths	路径
+Controls	控制
+&Enable ARM/Thumb Interworking	使能 ARM/Thumb 互操作
+Optimize &for Time	优化时间
+Strict &ANSI C	严格 ANSI C
+Enum &Container always int	枚举容器始终为 int
+C99 Mode	C99 模式
+GNU extensions	GNU 扩展
+Bi&g Endian (default: Little Endian)	大端（默认小端）
+
+## ========== Options for Target · Asm ==========
+ Conditional Assembly Control Symbols 	条件汇编控制符号
+&Enable ARM/Thumb Interworking	使能 ARM/Thumb 互操作
+Read-&Only Position Independent	只读位置无关
+Read-&Write Position Independent	读写位置无关
+&Thumb Mode	Thumb 模式
+No W&arnings	无警告
+Split &Load and Store Multiple	拆分多寄存器加载/存储
+Software Stack-&Checking	软件栈检查
+Assembler Option:	汇编器选项：
+
+## ========== Options for Target · Linker ==========
+&Use Memory Layout from Target Dialog	使用目标对话框的内存布局
+Ma&ke RW Sections Position Independent	读写段位置无关
+M&ake RO Sections Position Independent	只读段位置无关
+Do&n't Search Standard Libraries	不搜索标准库
+&R/O Base:	R/O 基址：
+R/&W Base	R/W 基址
+&disable Warnings:	禁止警告：
+Use Linker Control File	使用链接控制文件
+&X/O Base:	X/O 基址：
+Libraries	库
+&Alias checking on pointer accesses	指针访问别名检查
+
+## ========== Options for Target · Debug ==========
+&Use Simulator	使用仿真器
+&Use:	使用：
+Limit Speed to Real-Time	限制速度到实时
+Load Application at Startup	启动时加载程序
+Run to main()	运行到 main()
+Watch Windows && Performance Analyzer	观察窗口与性能分析仪
+Memory Display	内存显示
+System Viewer	系统视图
+Tracepoints	跟踪点
+Initialization File:	初始化文件：
+Restore Debug Session Settings	恢复调试会话设置
+CPU DLL:	CPU DLL：
+Parameter:	参数：
+CPU DLL Settings...	CPU DLL 设置...
+Dialog DLL:	对话框 DLL：
+Driver DLL:	驱动 DLL：
+Driver DLL Settings...	驱动 DLL 设置...
+Warn if outdated Executable is loaded	加载过期可执行文件时警告
+Manage Component Viewer Description Files ...	管理组件查看器描述文件...
+&Big Endian	大端
+&Little Endian	小端
+Enable APCS (ARM &Procedure Call Standard)	启用 APCS（ARM 过程调用标准）
+Generate &Stack Check Code	生成栈检查代码
+Support Calls between ARM and THUMB Instruction Set	支持 ARM 与 THUMB 指令集互调
+Generate &Reentrant Code	生成可重入代码
+Compile Thum&b Code	编译 Thumb 代码
+Big &Endian (default: Little Endian)	大端（默认小端）
+Enable &Garbage Collection	启用垃圾回收
+Do not use Standard System Startup Files	不使用标准系统启动文件
+Do not use Standard System Libraries	不使用标准系统库
+Use Math Libraries	使用数学库
+&Text Start:	代码段起始：
+&Data Start:	数据段起始：
+&BSS Start:	BSS 段起始：
+Linker &Script File:	链接脚本文件：
+Lib&raries	库
+
+## ========== Options for Target · Utilities（烧录）==========
+Configure Flash Menu Command	配置烧录菜单命令
+Use Target Driver for Flash Programming	使用目标驱动进行烧录
+Use Debug Driver	使用调试驱动
+Update Target before Debugging	调试前更新目标
+Init File:	初始化文件：
+Use External Tool for Flash Programming	使用外部工具进行烧录
+Command:	命令：
+Arguments:	参数：
+Run Independent	独立运行
+Configure Image File Processing (FCARM):	配置图像文件处理（FCARM）：
+Output File:	输出文件：
+Add Output File  to Group:	把输出文件添加到组：
+--- Use Debug Driver ---	--- 使用调试驱动 ---
+Image Files Root Folder:	图像文件根文件夹：
+Generate Listing	生成列表
+
+## ========== 工程条目 / 文件夹与扩展名 ==========
+Project Items	工程条目
+&Set as Current Target	设为当前目标
+&Add Files...	添加文件...
+Add Files as &Image...	以图像方式添加文件...
+Folders/Extensions	文件夹/扩展名
+&Use Settings from TOOLS.INI:	使用 TOOLS.INI 中的设置：
+Tool Base Folder:	工具根文件夹：
+&BIN:	BIN：
+&INC:	INC：
+&LIB:	LIB：
+&Regfile:	寄存器文件：
+C Source:	C 源文件：
+C++ Source:	C++ 源文件：
+Asm Source:	汇编源文件：
+Object:	目标文件：
+Library:	库文件：
+Document:	文档：
+Use ARM Compiler	使用 ARM 编译器
+Use &GCC Compiler (GNU) for ARM projects	ARM 工程使用 GCC（GNU）编译器
+ARMCC Folder:	ARMCC 文件夹：
+Prefi&x:	前缀：
+Folder:	文件夹：
+CMSIS Folder:	CMSIS 文件夹：
+Select ARM Development Tools:	选择 ARM 开发工具：
+RL-ARM Folder:	RL-ARM 文件夹：
+Development Tool Folders:	开发工具文件夹：
+RTX-ARM Folder:	RTX-ARM 文件夹：
+Default File Extensions:	默认文件扩展名：
+Setup Default ARM Compiler Version	设置默认 ARM 编译器版本
+Add another ARM Compiler Version to List...	向列表添加其他 ARM 编译器版本...
+Remove selected ARM Compiler Version from List	从列表移除选中的 ARM 编译器版本
+
+## ========== 授权 / 图书 / 逻辑分析仪 ==========
+Single-User License	单用户授权
+Customer Information	用户信息
+Name:	名称：
+Company:	公司：
+Email:	电子邮箱：
+Computer ID	计算机 ID
+CID:	CID：
+Get LIC via Internet...	通过 Internet 获取授权...
+New License ID Code (LIC):	新的授权 ID 码（LIC）：
+Add LIC	添加授权码
+Uninstall...	卸载...
+Sort descending	降序排列
+Show:	显示：
+Reset	复位
+New/Change Book...	新建/更改图书...
+New / Change Book	新建/更改图书
+Book Title:	图书标题：
+Book Path:	图书路径：
+File:	文件：
+Signal Display	信号显示
+Display Type:	显示类型：
+Color:	颜色：
+More...	更多...
+Hexadecimal Display	十六进制显示
+Display Range	显示范围
+Max:	最大：
+Min:	最小：
+And Mask:	与掩码：
+Shift Right:	右移：
+Export / Import	导出/导入
+Export Signal Definitions...	导出信号定义...
+Import Signal Definitions...	导入信号定义...
+Kill &All	全部删除
+Delete actual Signals	删除当前信号
+Min Time	最小时间
+Max Time	最大时间
+Range:	范围：
+Grid	网格
+Zoom	缩放
+Out	缩小
+Sel	选中
+Auto	自动
+Setup...	设置...
+Export...	导出...
+Load...	加载...
+Save...	保存...
+Adaptive	自适应
+Update Screen	刷新屏幕
+Transition	跳变
+Prev	上一个
+Next	下一个
+Use DirectX	使用 DirectX
+Signal Info	信号信息
+Cursor	光标
+Signal Sidebar	信号侧栏
+Show Cycles	显示周期
+Amplitude	幅度
+Jump to	跳转到
+Clear	清除
+Undo	撤销
+
+## ========== 查找/替换 ==========
+Find in Files	在文件中查找
+Include sub-folders	包含子文件夹
+Match case	区分大小写
+Match whole word	全字匹配
+Regular expression	正则表达式
+Find options	查找选项
+Find what:	查找内容：
+Replace with:	替换为：
+Look in:	查找范围：
+File types:	文件类型：
+&Find All	全部查找
+Search up	向上搜索
+&Replace	替换
+&Find Next	查找下一个
+Replace &All	全部替换
+Go To Line	转到行
+Find	查找
+Replace	替换
+
+## ========== 提示 / 状态消息 ==========
+Unknown error %d (0x%08X)	未知错误 %d (0x%08X)
+NotFound	未找到
+Not found	未找到
+Error: Device Support not found:	错误：未找到器件支持：
+The device support for MDK Version 5 is provided as Software Pack.	MDK 第 5 版的器件支持以软件包形式提供。
+Using an MDK Version 4 Project	正在使用 MDK 第 4 版工程
+Migrate to Device Pack	迁移到器件包
+Install Legacy Support	安装传统支持
+No error occurred.	没有错误。
+Out of memory.	内存不足。
+Not Enough Memory	内存不足
+
+## ========== 走私方案定案后解禁的条目 ==========
+Pe&ripherals	外设(&R)
+Batc&h Setup...	批量设置(&H)...
+Not debugging...	未调试...
+&Reset View to Defaults	重置视图为默认(&R)
+Set-up &PC-Lint...	设置 PC-Lint(&P)...
+Lint &All C/C++ Source Files	检查所有 C/C++ 源文件(&A)
+Project Info/Layer	工程信息/层
+Provided Interfaces:	提供的接口：
+Consumed Interfaces:	使用的接口：
+Missing Device Information	缺少器件信息
+Static	静态
+Show Event Levels	显示事件级别
+Setup User Command Exit Stop Codes	设置用户命令退出停止码
+MDK Version 5: Device Support	MDK 版本 5：器件支持
+For more information visit	更多信息请访问
+ARM Compiler Versions	ARM 编译器版本
+µVision Legacy Device Support	uVision 旧版器件支持
+STMicroelectronics	意法半导体
+string	字符串
+Setup Default Compiler Version	设置默认编译器版本
+Postlocator	后定位器
+Config File:	配置文件：
+Use Global Configuration	使用全局配置
+Postlocator Listing	后定位器列表
+Case Sensitive Symbols	符号区分大小写
+Run Postlocator	运行后定位器
+User Command	用户命令
+Dialog	对话框
+Location for Tree Grid	树形网格位置
+Location for TreeCtrl	树控件位置
+Location for ListCtrl	列表控件位置
+location for Property Grid	属性网格位置
+&Bookmark All	全部加书签
+Always show this message	始终显示此消息
+ Code Optimization 	代码优化
+Treat 'char' as '&unsigned char'	将 'char' 视为无符号字符
+&Xtal (MHz):	晶振(MHz)：
+Use On-chip ROM	使用片内 ROM
+Use On-chip RAM	使用片内 RAM
+Use On-chip XRAM	使用片内 XRAM
+Off-chip ROM	片外 ROM
+Eprom #1:	EPROM #1：
+Eprom #2:	EPROM #2：
+Eprom #3:	EPROM #3：
+Off-chip RAM	片外 RAM
+Ram #1:	RAM #1：
+Ram #2:	RAM #2：
+Ram #3:	RAM #3：
+U&se Keil CARM	使用 Keil CARM
+Books	手册
+Default Root:	默认根目录：
+In	入
+Code	代码
+Ram usage	RAM 占用
+Info	信息
+TS Err	TS 错误
+Timestamps Enable	启用时间戳
+ Macro processor 	宏处理器
+St&andard	标准
+M&PL	MPL
+External Memory	外部存储器
+C	C
+Use &Thumb Mode	使用 Thumb 模式
+&double precision floating point	双精度浮点
+Bits to &round for float compare:	浮点比较舍入位数：
+LA Misc	LA 杂项
+&disable Warning Numbers:	禁用警告号：
+Function Inlining	函数内联
+Unused Functions	未使用函数
+&Assign	分配
+LA Locate	LA 定位
+sec&tions	段
+&Reserve	保留
+classes	类
+Segments	段
+Floating License	浮动授权
+Add Product...	添加产品...
+Check Out...	签出...
+Check In	签入
+Used By...	被使用...
+Floating License Administrator	浮动授权管理器
+Create Floating License File (FLF)	创建浮动授权文件 (FLF)
+Create FLF...	创建 FLF...
+Checkout Floating-User License	签出浮动用户授权
+Property &Name:	属性名：
+Font St&yle:	字形：
+Effects	效果
+Stri&keout	删除线
+&Underline	下划线
+Sample	示例
+Syntax Coloring	语法着色
+&Use syntax coloring	使用语法着色
+Case &sensitive	区分大小写
+Current Colors	当前颜色
+Keywords	关键字
+Quotes	引号
+Comments	注释
+Default Text	默认文本
+Background	背景
+Comment Definition #1	注释定义 #1
+Comment Definition #2	注释定义 #2
+Choose a file type	选择文件类型
+Editor Options	编辑器选项
+Tabs	制表符
+&Tab size:	制表符宽度：
+&Show tabs	显示制表符
+&Insert spaces	插入空格
+&Keep tabs	保留制表符
+File Extensions	文件扩展名
+ Default File Type Extensions:	 默认文件类型扩展名：
+C Source File:	C 源文件：
+C++ Source File:	C++ 源文件：
+Asm Source File:	汇编源文件：
+Object File:	目标文件：
+Library File:	库文件：
+Document File:	文档文件：
+PL/M Source File:	PL/M 源文件：
+Files in Project	工程中的文件
+&Select Group:	选择组：
+&Files in Groups:	组中的文件：
+Get Filetype for '%s'	获取 '%s' 的文件类型
+Groups / Add Files	分组 / 添加文件
+ &Group to Add: 	 要添加的组：
+ &Available Groups: 	 可用组：
+&Add Files to Group...	向组添加文件...
+ &Target to Add: 	 要添加的目标：
+ &Available Targets: 	 可用目标：
+&Remove Target	移除目标
+New Project	新建工程
+Project &Name:	工程名：
+ Project &Folder: 	工程文件夹：
+Database	数据库
+&Data base con&tents:	数据库内容：
+&Select Toolset:	选择工具集：
+Container	容器
+L166 Locate	L166 定位
+DPP Usage	DPP 用法
+&ndata	ndata
+n&const	nconst
+L166 Misc	L166 杂项
+Interrupt Vector Table Address:	中断向量表地址：
+RegBank	寄存器组
+L251 Locate	L251 定位
+L251 Misc	L251 杂项
+&Overlay	覆盖
+L51 Locate	L51 定位
+C&ode Range:	代码范围：
+Space	空间
+Base	基址
+Xd&ata Range:	XDATA 范围：
+&Xdata	XDATA
+L51 Misc	L51 杂项
+Cond&itional	条件
+&#include Files	包含文件
+&Tab Space:	制表宽度：
+&Public Symbols	公共符号
+&Local Symbols	局部符号
+Line &Numbers	行号
+Comment Records	注释记录
+&Generated Symbols	生成的符号
+Library Symb&ols	库符号
+Translators Command Line:	翻译器命令行：
+Merge32K Hexfile	合并 32K HEX 文件
+&Run tScope Target Debugger	运行 tScope 目标调试器
+Intel PL/M-51	Intel PL/M-51
+&Generate .LST file	生成 .LST 文件
+ Object 	目标
+Create &debug info	创建调试信息
+Create interrupt &vectors	创建中断向量
+RO&M Code size:	ROM 代码大小：
+&Optimization Level: 	优化级别：
+Cloc&k (MHz):	时钟(MHz)：
+&Memory Model:	存储器模式：
+&Data Threshold:	数据阈值：
+Near Memory	近程存储器
+KB R&AM	KB RAM
+KB R&OM	KB ROM
+Use On-chip X&RAM and CAN	使用片内 XRAM 和 CAN
+Intel: 80C251 X-Step	Intel: 80C251 X-Step
+C&PU Mode:	CPU 模式：
+Code Rom Size:	代码 ROM 大小：
+Use On-chip &Code Rom	使用片内代码 ROM
+4 Byte Interrupt Frame Size	4 字节中断帧
+Treat far pointer as huge pointer	将远指针视为巨型指针
+Base address for 'OFFS' segments	'OFFS' 段基址
+Data Threshold	数据阈值
+Code Banking	代码分组
+Bank Area:	分组区域：
+Use On-chip Arithmetic Unit	使用片内运算单元
+Use multiple DPTR registers	使用多个 DPTR 寄存器
+Off-chip Code memory	片外代码存储器
+Off-chip Xdata memory	片外 XDATA 存储器
+'far' memory type support	支持 'far' 存储器类型
+File Type:	文件类型：
+last change:	最后修改：
+Code &Bank:	代码分组：
+Stop on Exit Code:	退出码停止：
+Custom Ar&guments:	自定义参数：
+&Include in Target Build	包含到目标构建
+&Always Build	总是构建
+Generate Assembler &SRC File	生成汇编源文件
+Assemble S&RC File	汇编源文件
+&Link Publics Only	仅链接公共符号
+&Compile C File with EC++	用 EC++ 编译 C 文件
+last status:	最后状态：
+Allocate On-chip &Code ROM	分配片内代码 ROM
+Allocate On-chip X&RAM and CAN	分配片内 XRAM 和 CAN
+Fixed D Register Addressing	D 寄存器固定寻址
+&Global Register Coloring	全局寄存器着色
+&Keep Variables in Order	变量保持顺序
+&Save DPP on Interrupt Entry	中断入口保存 DPP
+&Double-precision Floating-point	双精度浮点
+M&PL Macro Processing	MPL 宏处理
+L66 Locate	L66 定位
+L66 Misc	L66 杂项
+Info Text	信息文本
+Current &Breakpoints:	当前断点：
+Access	访问
+&Read	读
+&Write	写
+B&ytes	字节
+Ob&jects	对象
+&Define	定义
+&Kill Selected	删除所选
+min time:	最短时间：
+max time:	最长时间：
+avg time:	平均时间：
+total time:	总时间：
+In files of t&ype:	在文件类型中：
+In &folder:	在文件夹中：
+Look in &subfolders	查找子文件夹
+&Match whole word only	全字匹配
+RegEx	正则
+Search hidden files and folders	搜索隐藏文件和文件夹
+Enter items:	输入项：
+Get Number Dialog	输入数字对话框
+Current Mapped Ranges:	当前映射范围：
+&Kill Selected Range	删除所选范围
+&Execute	执行
+&von Neumann	冯·诺依曼
+Map Range	映射范围
+Setup Performance Analyzer	设置性能分析器
+Current &PA Ranges:	当前 PA 范围：
+Function &Symbols:	函数符号：
+Update Windows	更新窗口
+Inline Assembler	内联汇编器
+Cu&rrent Instruction:	当前指令：
+Current &Assembly Address:	当前汇编地址：
+Enter &New Instruction:	输入新指令：
+Prompt for  Arguments	提示输入参数
+Run Minimized	最小化运行
+Initial Folder:	初始文件夹：
+All Entries	所有条目
+Application	应用程序
+Memory Spaces:	存储空间：
+Filter on:	过滤：
+Data	数据
+Functions	函数
+Sfr(Bits)	SFR(位)
+Sort on:	排序：
+Parameters	参数
+Types	类型
+File Outline:	文件大纲：
+PC-Lint Options	PC-Lint 选项
+&Lint Executable:	Lint 可执行文件：
+&Configuration File:	配置文件：
+Environment Setup	环境设置
+&Use Settings from TOOLS.INI	使用 TOOLS.INI 中的设置
+&BIN Folder:	BIN 文件夹：
+&INC Folder:	INC 文件夹：
+&LIB Folder:	LIB 文件夹：
+&Regfile Folder:	寄存器文件文件夹：
+Shortcut Keys	快捷键
+&Select a Command:	选择命令：
+Assigned Short&cuts:	已分配快捷键：
+&Create Shortcut	创建快捷键
+&Remove Shortcut	移除快捷键
+Reset A&ll Shortcuts	重置全部快捷键
+Setup Easy-Case	设置大小写助手
+&Enable Easy-Case	启用大小写助手
+Browser - Resolve Ambiguity	浏览器 - 消除歧义
+&Template File:	模板文件：
+&User Name:	用户名：
+Project &Ident:	工程标识：
+Query for: 	查询：
+&Comment	注释
+&Revision	版本
+Check &Point	检查点
+Query for Text	查询文本
+&Enter Check-Point Text:	输入检查点文本：
+Enter &Revision Text:	输入版本文本：
+Enter &Comment Text:	输入注释文本：
+Add Books	添加手册
+ List of Additional Books:	 附加手册列表：
+Enter line number:	输入行号：
+&Go To	转到
+Select a CPU Data Base File	选择 CPU 数据库文件
+Show Code at Address	显示地址处的代码
+Interrupt &vectors at address:	地址处的中断向量：
+Re&gister Coloring	寄存器着色
+Generate reentrant &functions	生成可重入函数
+ Special Function Registers	 特殊功能寄存器
+&Define 8051 SFR Names	定义 8051 SFR 名称
+&Exclude line numbers	排除行号
+Folder Setup	文件夹设置
+link place holder	链接占位符
+Assembler	汇编器
+CC	CC
+Code Banking Manager	代码分组管理器
+Size of common area:	公共区大小：
+&Auto Arrange	自动排列
+Enter Text	输入文本
+Text Completion	文本补全
+Struct / Class Members	结构 / 类成员
+Function Parameters	函数参数
+Symbols after	符号后
+ENTER/TAB as fill-up character	ENTER/TAB 作为填充字符
+Auto update every 	自动更新间隔 
+Text File Types:	文本文件类型：
+Characters	字符
+Show Code Completion List for	显示代码补全列表于
+Dynamic Syntax Checking	动态语法检查
+Text Templates	文本模板
+seconds	秒
+Source Browser Information (AC6)	源码浏览器信息 (AC6)
+Floating License Users	浮动授权用户
+Current Users:	当前用户：
+Software Model:	软件模型：
+CDE CoProcessors [0..7]:	CDE 协处理器 [0..7]：
+Use MicroLIB	使用 MicroLIB
+Floating Point Hardware:	浮点硬件：
+Vector Extensions:	向量扩展：
+Startup	启动
+NoInit	不初始化
+Use Link-Time Code Generation	使用链接时代码生成
+Branch Protection:	分支保护：
+Memory Assignment:	存储器分配：
+Code / Const:	代码 / 常量：
+Zero Initialized Data:	零初始化数据：
+Other Data:	其他数据：
+Select Modules	选择模块
+Image File Compression	映像文件压缩
+Run #1:	运行 #1：
+Run #2:	运行 #2：
+&Run 'After-Build' Conditionally	有条件运行"构建后"命令
+Select Project Targets:	选择工程目标：
+Deselect All	全部取消选择
+Stop after first failing project	首个工程失败后停止
+µVision Project Items	uVision 工程项
+Add µVision Project	添加 uVision 工程
+µVision Project Dependencies	uVision 工程依赖
+µVision Projects:	uVision 工程：
+Dependes on:	依赖于：
+Configure Socket Port	配置套接字端口
+Enter Socket Port Number:	输入套接字端口号：
+Enable Socket Port Interface	启用套接字端口接口
+Input #1:	输入 #1：
+Input #2:	输入 #2：
+Input #3:	输入 #3：
+Input #4:	输入 #4：
+Input #5:	输入 #5：
+Input #6:	输入 #6：
+Peripheral Display	外设显示
+Other	其他
+UVSOCK (TCP/IP) Settings	UVSOCK (TCP/IP) 设置
+&Enabled	启用
+Startup (Require Restart)	启动（需重启）
+&Show splash screen	显示启动画面
+Open &most recent project	打开最近的工程
+Parallel Build Configuration	并行构建配置
+Disable Parallel Build	禁用并行构建
+Number of parallel jobs:	并行任务数：
+Memory Threshold	内存阈值
+Show Warning Dialog	显示警告对话框
+Copy -->	复制 -->
+Move -->	移动 -->
+<-- Copy	<-- 复制
+<-- Move	<-- 移动
+Currently Active View:	当前活动视图：
+&Set Active	设为活动
+Legal Notices	法律声明
+Freeze	冻结
+Find Trace	查找跟踪
+Up	上
+Down	下
+In Column:	在列中：
+Find Direction	查找方向
+Progress	进度
+Progress Message:	进度消息：
+Collapse all	全部折叠
+Expand all	全部展开
+Expand prev.	展开上一级
+Show Grid	显示网格
+Debug Function Editor	调试函数编辑器
+&Compile	编译
+Compile Errors:	编译错误：
+Editor	编辑器
+Virtual Spaces	虚拟空格
+View White Space	显示空白字符
+View End of Line	显示行结束符
+Display Modules	显示模块
+Show Message Dialog during Find	查找时显示消息框
+Highlight Current Line	高亮当前行
+Print with syntax coloring	打印时使用语法着色
+Colored Editor Tabs	彩色编辑器标签
+Create Backup files (*.BAK)	创建备份文件 (*.BAK)
+Save Project before entering Debug	进入调试前保存工程
+Save Files before entering Debug	进入调试前保存文件
+Auto save modified File every	自动保存已修改文件间隔
+Insert spaces for tabs	用空格代替制表符
+Show Line Numbers	显示行号
+Use monospaced Font	使用等宽字体
+Open with Outlining	以大纲方式打开
+Function Display:	函数显示：
+Look && Feel:	外观与操作：
+File && Project Handling:	文件与工程处理：
+C/C++ Files:	C/C++ 文件：
+ASM Files:	汇编文件：
+Other Files:	其他文件：
+General Editor Settings:	常规编辑器设置：
+Auto Indent:	自动缩进：
+Right Margin:	右边距：
+at	位于
+Colors && Fonts	颜色与字体
+Opaque	不透明
+&Foreground	前景色
+Element	元素
+Colors	颜色
+User Keywords	用户关键字
+monospaced	等宽
+FlexNet License	FlexNet 授权
+Set as Active Product	设为活动产品
+Use FlexNet:	使用 FlexNet：
+FlexLM License	FlexLM 授权
+Time Range	时间范围
+Details	详细信息
+RTE Component Properties	RTE 组件属性
+component name	组件名
+Software pack details	软件包详细信息
+package name	包名
+vendor name	厂商名
+Use for all project targets	用于所有工程目标
+Use latest installed version	使用已安装的最新版本
+Include in library	包含到库
+Show Compiler Control String	显示编译器控制字符串
+Memory	存储器
+Memory Assignment	存储器分配
+Show Assembler Control String	显示汇编器控制字符串
+Save Trace	保存跟踪
+File name:	文件名：
+Save Options	保存选项
+Records per file:	每文件记录数：
+Disk space:	磁盘空间：
+Local Timeline	本地时间轴
+StartTimeLoc	本地开始时间
+EndTimeLoc	本地结束时间
+EndTimeGlob	全局结束时间
+StartTimeGlob	全局开始时间
+Global Timeline	全局时间轴
+Save Exceptions	保存异常
+From IRQ:	起始中断：
+to IRQ:	结束中断：
+Columns	列
+Num	序号
+Count	计数
+Total Time	总时间
+Min Time In	最小进入时间
+Max Time In	最大进入时间
+Min Time Out	最小退出时间
+Max Time Out	最大退出时间
+First Time [s]	首次时间 [s]
+Last Time [s]	最后时间 [s]
+Stop Debugging	停止调试
+Reset Target	复位目标
+µVision Device Support	uVision 器件支持
+MDK Professional Edition	MDK 专业版
+for a period of 7 days. 	为期 7 天。
+the full features of the 	的全部功能
+middleware	中间件
+that is available as	它以如下形式提供
+Contact our 	请联系我们的
+sales team	销售团队
+for additional information	以获取更多信息
+after evaluation period	评估期结束后
+Wait for Pack Installer	等待包安装器
+Stop Waiting	停止等待
+This product is licensed to:	本产品授权给：
+Copy Info	复制信息
+Component ID	组件 ID
+Generator Program:	生成器程序：
+Program name	程序名
+Select Event Types to Mark	选择要标记的事件类型
+Add Compiler Config	添加编译器配置
+Add 'Include' paths	添加包含路径
+Add 'Software Packs' paths	添加软件包路径
+Verify 'Software Packs' includes	校验软件包包含路径
+Add 'Preprocessor' symbols	添加预处理器符号
+Add 'Define' symbols	添加定义符号
+Include Project Information	包含工程信息
+Create New Tracepoint	新建跟踪点
+Type of Tracepoint:	跟踪点类型：
+Create New Breakpoint	新建断点
+Ob&ject(s)	对象
+Access &Size:	访问大小：
+Save System Analyzer Data	保存系统分析器数据
+SI Units	国际单位
+Lines per File:	每文件行数：
+User-Based License	基于用户的授权
+Activate / Deactivate...	激活 / 停用...
+License Information	授权信息
+Product Name:	产品名称：
+Valid until:	有效期至：
+Cached until:	缓存至：
+Context	上下文
+&Mixed Mode	混合模式
+&Assembly Mode	汇编模式
+A&ddress Range	地址范围
+Ascii Format	ASCII 格式
+Byte Format	字节格式
+Activate	激活
+Decimal	十进制
+Unsigned	无符号
+Char	字符
+Int	整型
+Long	长整型
+Signed	有符号
+Short	短整型
+Serial Mode	串行模式
+Ascii Mode	ASCII 模式
+Global Outlining	全局大纲
+Restart	重新开始
+(affects edit and debug mode)	（影响编辑和调试模式）
+Query Value	查询数值
+Confirm to Reload	确认重新加载
+&Previous	上一个
+Workspace Manager	工作区管理器
+Active Workspace:	活动工作区：
+&Done	完成
+Toolbar name:	工具栏名称：
+&Show Tooltips	显示工具提示
+C&ool Look	酷炫外观
+&Large Buttons	大按钮
+&Item	项
+Insert Control	插入控件
+Name in the script:	脚本中的名称：
+ActiveX Script Error	ActiveX 脚本错误
+&View Source	查看源
+Customize ToolBox	自定义工具箱
+&New Scripted Form	新建脚本窗体
+&Load Scripted Form	加载脚本窗体
+This is your application.	这是你的应用程序。
+Tip of the Day	每日提示
+&Next Tip	下一条提示
+&Previous Tip	上一条提示
+&Show Tips at Startup	启动时显示提示
+&Close Window	关闭窗口
+Open Windows 	打开的窗口
+Assign Shortcut	指定快捷键
+Press new shortcut key:	按下新快捷键：
+Current Assignment	当前指定
+Select a &macro:	选择宏：
+Reset A&ll	全部重置
+Commands	命令
+Buttons	按钮
+New Toolbar	新建工具栏
+List files of &type:	列出文件类型：
+&Read only	只读
+Customize User Tools Menu	自定义用户工具菜单
+Menu &Contents	菜单内容
+&Menu Text:	菜单文本：
+&Initial Directory:	初始目录：
+Move &Up	上移
+Move &Down	下移
+Agent Characters	助手角色
+Agent Character Description	助手角色说明
+Chars Dir	角色目录
+Printing	打印
+Document :	文档：
+Page :	页：
+Printer :	打印机：
+Port :	端口：
+&Next Page	下一页
+Pre&v Page	上一页
+Zoom &In	放大
+Zoom &Out	缩小
+Toolbar Name	工具栏名称
+Button Appearance	按钮外观
+&Image only	仅图像
+&Text only	仅文本
+Image &and text	图像和文本
+&Button text:	按钮文本：
+Use &Default Image: 	使用默认图像：
+Select &User-defined Image: 	选择用户自定义图像：
+Images	图像
+Edit Button Image	编辑按钮图像
+Draw	绘制
+&Show text labels	显示文本标签
+Menu	菜单
+&Show Menus for:	显示菜单：
+Select &context menu:	选择上下文菜单：
+Application Frame Menus: 	应用程序框架菜单：
+Context Menus: 	上下文菜单：
+&Menu animations:	菜单动画：
+Menu s&hadows	菜单阴影
+Mouse	鼠标
+&No double-click event	无双击事件
+Keyboard	键盘
+Set Accelerator &for:	设置加速键：
+C&urrent Keys:	当前按键：
+Assigned to:	已指定给：
+Toolbar	工具栏
+Show Screen&Tips on toolbars	在工具栏上显示屏幕提示
+Show shortcut &keys in ScreenTips	在屏幕提示中显示快捷键
+&Large Icons	大图标
+Personalized Menus and Toolbars	个性化菜单和工具栏
+&Reset my usage data	重置我的使用数据
+Select &window:	选择窗口：
+&Close Window(s)	关闭窗口
+&Minimize	最小化
+Tab Placeholder	标签占位符
+Color	颜色
+Current	当前
+Hex	十六进制
+Gray	灰度
+Custom	自定义
+Lum	亮度
+Help Keyboard	帮助键盘
+Show &Accelerator for:	显示加速键：
+&Menu contents:	菜单内容：
+Navigation Pane Options	导航窗格选项
+Display &buttons in this order	按此顺序显示按钮
+&Choose commands from:	选择命令来源：
+&Add >>	添加 >>
+Keyboard shortcuts:	快捷键：
+Customize Keyboard	自定义键盘
+Reset to Default	重置为默认
+Direction	方向
+&Mark All	全部标记
+&Selection	选区
+Wh&ole file	整个文件
+Replace In	替换范围
+Font and Color Settings	字体和颜色设置
+C&hoose Font	选择字体
+Forecolor	前景色
+Backcolor	背景色
+Automatic	自动
+Popups	弹出菜单
+Snap Document	吸附文档
+For Help, press F1	需要帮助请按 F1
+Pane 1	窗格 1
+µVision Memory Usage: 999%	uVision 内存占用：999%
+CAP	大写
+OVR	改写
+REC	录制
+Internet Support Knowledgebase	在线支持知识库
+Setup PA...	设置性能分析...
+Scan Current Editor Files	扫描当前编辑器文件
+Page Setup...	页面设置...
+Erase All	全部擦除
+Repeat	重复
+Next Pane	下一窗格
+Byte	字节
+Word	字
+float	浮点
+double	双精度
+Ascii	ASCII
+R /W	读 /写
+Collapse Selection	折叠选区
+Stop Current Outlining	停止当前大纲
+Toggle All Outlining	切换全部大纲
+Toggle Current Expansion	切换当前展开
+Collapse All Comments	折叠所有注释
+Reset Stop Watch (t2)	复位秒表 (t2)
+Show Elapsed Time (t0)	显示经过时间 (t0)
+Show Stop Watch (t1)	显示秒表 (t1)
+Show Stop Watch (t2)	显示秒表 (t2)
+Remove Signal	移除信号
+New Group	新建组
+Configure Templates...	配置模板...
+Go to next output item	转到下一个输出项
+Go to previous output item	转到上一个输出项
+Analog	模拟
+Bit	位
+State	状态
+Hex Values	十六进制值
+Setup Min/Max from Recording	从记录设置最小/最大值
+Restore previous Min/Max	恢复之前的最小/最大值
+Click here to see more options	单击此处查看更多选项
+Important	重要
+Clear Window	清除窗口
+Half-Word	半字
+Change the window size	更改窗口大小
+Change the window position	更改窗口位置
+Reduce the window to an icon	将窗口缩为图标
+Enlarge the window to full size	将窗口放到最大
+Switch to the next document window	切换到下一个文档窗口
+Restore the window to normal size	将窗口恢复为正常大小
+Activate Task List	激活任务列表
+Cancel Preview	取消预览
+Find Time	查找时间
+Find Address / Port	查找地址 / 端口
+Find Instruction / Data	查找指令 / 数据
+Find Source Code / Trigger Address	查找源码 / 触发地址
+Enable/Disable Tracepoint	启用/禁用跟踪点
+Remove Tracepoint	移除跟踪点
+sample command	示例命令
+View Trace Records	查看跟踪记录
+Project Windows	工程窗口
+Code Coverage Window	代码覆盖率窗口
+Serial 1	串口 1
+Serial 2	串口 2
+Serial 3	串口 3
+Go To Matching Brace	转到匹配括号
+Memory 1 Window	存储器 1 窗口
+Memory 2 Window	存储器 2 窗口
+Memory 3 Window	存储器 3 窗口
+Watch 1 Window	观察 1 窗口
+Enable/Disable Trace Recording	启用/禁用跟踪记录
+Lint All	全部 Lint
+Stop All Outlining	停止全部大纲
+Incremental Find	增量查找
+Activate this window	激活此窗口
+All Files (*.*)	所有文件 (*.*)
+Untitled	未命名
+an unnamed file	未命名文件
+µVision &Help	uVision 帮助
+Open this document	打开此文档
+UART #&1	串口 #1
+UART #&2	串口 #2
+UART #&3	串口 #3
+Single File	单个文件
+Multiple Files	多个文件
+CPRJ Format	CPRJ 格式
+System Analyzer Window	系统分析器窗口
+&Device Database…	器件数据库…
+pixels	像素
+Continue running script?	继续运行脚本？
+Uncheck	取消勾选
+Check	勾选
+Mixed	混合
+Align Left	左对齐
+Align Right	右对齐
+Align Top	顶端对齐
+Align Bottom	底端对齐
+Space Across	横向间距
+Space Down	纵向间距
+Center Horizontal	水平居中
+Center Vertical	垂直居中
+Make Same Width	相同宽度
+Make Same Height	相同高度
+Make Same Size	相同大小
+Toggle Grid	切换网格
+Bring to Front	置于顶层
+Send to Back	置于底层
+Controls In the Form	窗体中的控件
+Events	事件
+Control item	控件项
+ActiveX Script	ActiveX 脚本
+Could not load Icon !	无法加载图标！
+Could not load the Bitmap!	无法加载位图！
+&Docked	停靠
+Failed to create control.	创建控件失败。
+Width	宽度
+Height	高度
+Title	标题
+BorderStyle	边框样式
+Maximize	最大化
+DefaultPos	默认位置
+WindowPlacement	窗口位置
+Resizable	可调整大小
+&Floating	浮动
+&MDI Child	MDI 子窗口
+&Top	上
+&Left	左
+&Bottom	下
+&Right	右
+D&ocked to	停靠于
+Mi&nimized	最小化
+Ma&ximized	最大化
+&Restored	已还原
+Thin	细
+&Refresh	刷新
+Select Tool	选择工具
+Splitter	分隔条
+(Unassigned)	（未指定）
+Move Up (Alt+Up Arrow)	上移 (Alt+↑)
+Move Down (Alt+Down Arrow)	下移 (Alt+↓)
+Enter	回车
+Menu bar	菜单栏
+[Design]	[设计]
+TabStop	制表位
+Visible	可见
+Allow Docking	允许停靠
+Float In Main Window	在主窗口中浮动
+User-Tool 1	用户工具 1
+User-Tool 2	用户工具 2
+User-Tool 3	用户工具 3
+User-Tool 4	用户工具 4
+User-Tool 5	用户工具 5
+User-Tool 6	用户工具 6
+User-Tool 7	用户工具 7
+User-Tool 8	用户工具 8
+User-Tool 9	用户工具 9
+Large Icon	大图标
+Small Icon	小图标
+All Files	所有文件
+Save Workspace	保存工作区
+No Description Available	无可用说明
+Characters Directory Selection	角色目录选择
+Show Next Tip	显示下一条提示
+Change Default Character	更改默认角色
+Activate selected window	激活所选窗口
+Open the selected workspace	打开所选工作区
+Open the Workspace Manager	打开工作区管理器
+Overview Window	概览窗口
+(No description available)	（无可用说明）
+No Preview...	无预览...
+Select Initial Directory	选择初始目录
+(new tool)	（新工具）
+The menu text cannot be blank	菜单文本不能为空
+(none)	（无）
+Open Workspace	打开工作区
+Show all windows in a dialog	在对话框中显示所有窗口
+Load a previously saved workspace	加载已保存的工作区
+Create a new workspace	新建工作区
+Open an existing workspace	打开现有工作区
+Save the active workspace	保存活动工作区
+Close the active workspace	关闭活动工作区
+Delete the selected workspace	删除所选工作区
+Hide docked window	隐藏停靠窗口
+Expand docked window	展开停靠窗口
+Contract docked window	收缩停靠窗口
+Did you know...	你知道吗...
+Invalid workspace name.	工作区名称无效。
+&One Page	单页
+&Two Page	双页
+Print to File	打印到文件
+You should select an image!	请选择一个图像！
+You should enter a text!	请输入文本！
+Can't create a new image!	无法创建新图像！
+Can't customize menus!	无法自定义菜单！
+[Unassigned]	[未指定]
+New Menu	新建菜单
+Existing	现有
+Recent	最近
+Move Item Up	上移项
+Move Item Down	下移项
+Drag to make this menu float	拖动使此菜单浮动
+Command	命令
+Keys	按键
+Default Menu	默认菜单
+All Commands	所有命令
+Fill	填充
+Pencil	铅笔
+Select Color	选择颜色
+Line	直线
+Rectangle	矩形
+Ellipse	椭圆
+Tasks Pane	任务窗格
+Forward	前进
+Home	主页
+Toggle One/Two Pages display	切换单/双页显示
+Previous Page	上一页
+Auto Hide	自动隐藏
+Scroll Left	左滚动
+Scroll Right	右滚动
+Auto Hide All	全部自动隐藏
+&Reset Toolbar	重置工具栏
+Other Task Panes	其他任务窗格
+S&how Buttons on One Row	按钮显示为一行
+S&how Buttons on Two Rows	按钮显示为两行
+Window Position	窗口位置
+&Docking	停靠
+Active Files	活动文件
+&Tabbed Document	选项卡文档
+Preview	预览
+Customize Quick Access Toolbar	自定义快速访问工具栏
+More Commands...	更多命令...
+Show Below the Ribbon	在功能区下方显示
+Show Above the Ribbon	在功能区上方显示
+Unfold	展开
+Slide	滑动
+Fade	淡入
+[Default]	[默认]
+Row Up	上移一行
+Row Down	下移一行
+Add to Quick Access Toolbar	添加到快速访问工具栏
+Remove from Quick Access Toolbar	从快速访问工具栏移除
+Minimize the Ribbon	最小化功能区
+Status Bar Configuration	状态栏配置
+Splitter Synchronization Message	分隔条同步消息
+Line Count Changed	行数已更改
+Initialize the controller	初始化控制器
+Invalidate the Gutter Area	重绘边距区
+Show Whitespace	显示空白
+Configure Language	配置语言
+µVision	uVision
+Device	器件
+Vendor	厂商
+Toolset	工具链
+Listing	列表
+User	用户
+Asm	汇编
+Linker	链接器
+Software Pack	软件包
+OK	确定
+Cancel	取消
+Defaults	默认值
+Help	帮助
+Title:	标题:
+Brief Description (100 characters):	简要说明(100字符):
+Documentation:	文档:
+Category:	类别:
+License:	许可证:
+Targets:	目标:
+&Copy all Settings from Current Target	从当前目标复制全部设置
+Name and Location of &Project File:	工程文件名与位置:
+&Options:	选项:
+&Include	包含
+&Misc	杂项
+Compiler	编译器
+&Data:	数据:
+&Stack:	堆栈:
+Macros:	宏:
+Include:	包含:
+&Xtal:	晶振:
+Banks:	分组:
+Save address extension SFR in interrupts	中断中保存地址扩展SFR
+Add 'Include Paths' from project target	从工程目标添加包含路径
+Add 'Preprocessor Symbols' from project target and compiler	从工程目标与编译器添加预处理符号
+Configure Software Version Control System	配置软件版本控制系统
+&Database:	数据库:
+&Environment:	环境:
+Address:	地址:
+Enable &ANSI integer promotion rules	启用ANSI整数提升规则
+&Reorder Instructions to Minimize Pipeline Effects	重排指令以减少流水线影响
+Save &Temporary Variables on User Stack	在用户堆栈保存临时变量
+Run User Programs Before Compilation of a C/C++ File	编译C/C++文件前运行用户程序
+Run User Programs Before Build/Rebuild	构建前运行用户程序
+Stop Build/Rebuild #1 on Exit Code:	退出码为下列值时停止构建#1:
+Stop Build/Rebuild #2 on Exit Code:	退出码为下列值时停止构建#2:
+uVision Project Items	uVision工程项
+uVision Projects:	uVision工程:
+Enable:	启用:
+Application:	应用程序:
+Executable:	可执行:
+&Port:	端口:
+Language:	语言:
+Encoding:	编码:
+Minutes.	分钟
+Style:	样式:
+Sc&ript:	脚本:
+License Server (port@hostname) or Filename:	许可证服务器或文件名:
+To:	到
+From:	从
+Bundle:	套件:
+Variant:	变体:
+What:	内容
+Files:	文件:
+About uVision	关于uVision
+Component:	组件:
+Generates:	生成:
+Rules:	规则:
+Items:	项目:
+Notice:	提示:
+Preview:	预览:
+Toolbars:	工具栏:
+C&ustomize...	自定义...
+Control:	控件:
+Events:	事件:
+&Font:	字体:
+&Change...	更改...
+F&ont...	字体
+&Folders:	文件夹:
+Dri&ves:	驱动器:
+Net&work...	网络...
+&View:	视图:
+Colors:	颜色:
+Tools:	工具:
+Cate&gories:	类别:
+Comman&ds:	命令:
+Rena&me...	重命名...
+&Red:	红:
+&Green:	绿:
+&Blue:	蓝:
+&Hue:	色调:
+&Saturation:	饱和度:
+&Luminence:	亮度:
+Cr&eate Executable: <rel path>\basename	创建可执行文件:
+Create &Library: <rel path>\basename	创建库:
+Create &ELF File: <relpath>\basename.ELF	创建ELF文件:
+Sca&tter	分散加载
+&Assembler Listing: *.lst (relative Pfad-Ausgabe)	汇编列表:
+&Compiler Listing: *.lst (relative Pfad-Ausgabe)	编译器列表:
+C Preprocessor Listing: *.lst (relative Pfad-Ausgabe)	预处理列表:
+&Linker Listing: *.map (relative Pfad-Ausgabe)	链接器列表:
+Notes:	说明:
+uVision - Cannot access target hardware	uVision - 无法访问目标硬件
+Trying to recover debug connection...	正在尝试恢复调试连接...
+The CoreSight debug unit in the target device does not react.	目标器件的CoreSight调试单元无响应。
+Tries to reset the target hardware to recover the connection to the CoreSight debug unit.	尝试复位目标硬件以恢复CoreSight调试连接。
+Stop the debug session and exit the Debugger.	停止调试会话并退出调试器。
+uVision Device Support	uVision器件支持
+The device support is part of a Software Pack that is not installed on your computer.	器件支持属于尚未安装的软件包。
+To download the missing Software Pack visit	请访问以下地址下载缺少的软件包
+Use latest versions of all installed Software Packs	使用所有已安装软件包的最新版本
+See 'Pack Installer' GUI for details	详见 Pack Installer 界面
+MDK: Selected Software Component Requires Code Generation	MDK: 所选软件组件需要生成代码
+Static Code Analysis - Analyzer Package Selection	静态代码分析 - 分析器包选择
+Address/Expression:	地址/表达式:
+Single File: Additional Lint Commands	单文件: 附加 Lint 命令
+Multiple Files: Additional Lint Commands	多文件: 附加 Lint 命令
+MISRA Rules Setup and Configuration:	MISRA 规则设置与配置:
+Restart:	重启:
+Reinitialize uVision windows with default layout	用默认布局重新初始化uVision窗口
+Close project and restart uVision with default layout	关闭工程并以默认布局重启uVision
+Build target files	构建目标
+Cancel the current build	取消当前构建
+Build selected project targets	构建所选目标
+Download code to flash memory	下载到Flash
+Erase flash memory	擦除Flash
+Reset the CPU	复位CPU
+Start code execution	开始运行
+Stop code execution	停止运行
+Step one line	单步(行)
+Step over the current line	单步跳过
+Step out of the current function	跳出当前函数
+Run to the current cursor line	运行到光标行
+Enter or leave a debug session	进入/退出调试
+Close the active document	关闭当前文档
+Print the active document	打印当前文档
+Undo the last action	撤销上一操作
+Redo the previous Undo action	重做
+Search for text	查找文字
+Replace specific text with different text	替换文字
+Select the entire text	全选
+Copy the selection to the clipboard	复制到剪贴板
+Cuts the current line to the clipboard	剪切当前行
+Insert clipboard contents	粘贴
+Save the active document with a new name	另存为
+Save the active project with a new name	工程另存为
+Change the printer and printing options	打印设置
+Display full page print preview	打印预览
+Close print preview mode	退出打印预览
+Split the active window into panes	拆分窗口
+Create a new uVision project	新建工程
+Open a uVision project	打开工程
+Close current project (prompts to save modified documents)	关闭当前工程
+Save &Project to uVision3 format	保存为uVision3格式
+Manage product licenses	许可证管理
+Check for product updates	检查更新
+Exit uVision (prompts to save modified documents)	退出uVision
+List help topics	帮助主题
+uVision &Help	uVision帮助
+Show the Device Database	器件数据库
+Select the device to use for this target	选择目标器件
+Select the target to use	选择目标
+Translate the currently active file	编译当前文件
+Search for text in multiple files	多文件查找
+Configure target options	目标选项
+Submit a technical support request	技术支持
+Configure uVision	uVision设置
+Configure flash programming tools	Flash烧录设置
+Configure breakpoints	断点设置
+Configure the memory map	存储器映射
+Set-up the Logic Analyzer	逻辑分析仪设置
+Set-up the Performance Analyzer	性能分析仪设置
+Open the configuration dialog	打开设置对话框
+Add Existing Files to current Project Group	添加已有文件
+Remove selected group or file	移除所选组或文件
+Create a new Project Group	新建工程组
+Set selected Project active	设为活动工程
+Insert selected template into current file	插入所选模板
+Go to a specific line number in the current source file	跳到指定行
+Go to the next matching brace	跳到匹配括号
+Toggle bookmark on the current line	切换书签
+Clear all bookmarks in the current document	清除全部书签
+Switch to the next window pane	下一窗格
+Switch back to the previous window pane	上一窗格
+Close the current window	关闭窗口
+Close all douments	关闭全部
+Erase the selection	删除所选
+Erase everything	全部删除
+Repeat the last action	重复上一操作
+Indents selected text left one tab stop	减少缩进
+Indents selected text right one tab stop	增加缩进
+Convert selected text to uppercase	转为大写
+Convert selected text to lowercase	转为小写
+Delete tabs or spaces at line end	删除行尾空白
+Replaces spaces with tabs in the current selection	空格转制表符
+Replaces tabs with spaces in the current selection	制表符转空格
+Deletes each tab or space in the selected text	删除所选空白
+Converts each selected line to comment text	所选行加注释
+Converts each selected comment to normal text	取消所选注释
+Decreases the line indentation of each selected line with the specified text	减少所选行缩进
+Increases the line indentation of each selected line with the specified text	增加所选行缩进
+Hide all Comments	隐藏注释
+Hide the current comment	隐藏本注释
+Hide the currently selected text	隐藏所选文字
+Hide all procedures	隐藏全部过程
+Hide the current block	隐藏当前块
+Hide the current Procedure	隐藏当前过程
+Collapse all items	全部折叠
+Show or hide the toolbar	显示/隐藏工具栏
+Show or hide the status bar	显示/隐藏状态栏
+Show or hide the Project Window	显示/隐藏工程窗口
+Show or hide the Build Output Window	显示/隐藏编译输出
+Show or hide the File Toolbar	显示/隐藏文件工具栏
+Show or hide the Build Toolbar	显示/隐藏构建工具栏
+Show or hide the Edit Toolbar	显示/隐藏编辑工具栏
+Show or hide the Debug Toolbar	显示/隐藏调试工具栏
+Show or hide the Source Browser Window	显示/隐藏源码浏览
+Show or hide the Call Stack Window	显示/隐藏调用栈
+Show or hide the Disassembly Window	显示/隐藏反汇编
+Show or hide the watch windows	显示/隐藏观察窗口
+Show or hide the memory windows	显示/隐藏存储器窗口
+Show or hide the serial windows	显示/隐藏串口窗口
+Show or hide the Registers Window	显示/隐藏寄存器
+Show or hide the Symbols Window	显示/隐藏符号窗口
+Show or hide the Functions Window	显示/隐藏函数窗口
+Show or hide the Templates Window	显示/隐藏模板窗口
+Show or hide the Books Window	显示/隐藏书籍窗口
+Show or hide the Toolbox	显示/隐藏工具箱
+Show or hide the Command Window	显示/隐藏命令窗口
+Show or hide the Logic Analyzer Window	显示/隐藏逻辑分析仪
+Show or hide the Performance Analyzer Window	显示/隐藏性能分析仪
+Show or hide the Code Coverage Window	显示/隐藏代码覆盖
+Show or hide the System Viewer Window	显示/隐藏系统查看器
+Show or hide the Find in Files Window	显示/隐藏批量查找
+Show or hide the Memory 1 Window	显示/隐藏存储器1
+Show or hide the Memory 2 Window	显示/隐藏存储器2
+Show or hide the Memory 3 Window	显示/隐藏存储器3
+Show or hide the Memory 4 Window	显示/隐藏存储器4
+Show or hide the Watch 1 Window	显示/隐藏观察1
+Show or hide the Watch 2 Window	显示/隐藏观察2
+Show or hide the Serial 1	显示/隐藏串口1
+Show or hide the Serial 2	显示/隐藏串口2
+Show or hide the Serial 3	显示/隐藏串口3
+Show or hide the Serial 4	显示/隐藏串口4
+Show or hide the analysis windows	显示/隐藏分析窗口
+Show or hide the trace windows	显示/隐藏跟踪窗口
+Show or hide the project windows	显示/隐藏工程窗口组
+Show or hide the caption bar	显示/隐藏标题条
+Show or hide include file dependencies	显示/隐藏包含依赖
+Show the high-level source code for the current cursor address	显示光标地址的源码
+Show statement at current program counter	显示当前PC处语句
+Modify memory at cursor location	修改光标处存储器
+Insert or remove a breakpoint at the current line	插入/移除断点
+Enable or disable a breakpoint at the current line	启用/禁用断点
+Remove a tracepoint at the current line.	移除跟踪点
+Enable or disable a tracepoint at the current line.	启用/禁用跟踪点
+Disable all existing Breakpoints in current Target	禁用目标内全部断点
+Kill all existing breakpoints in current Target	清除目标内全部断点
+Update debug windows while code is executing	运行时刷新调试窗口
+Go to selected function	跳到所选函数
+Remove the selected Signal	移除所选信号
+Select display type Analog	显示类型:模拟
+Select display type Bit	显示类型:位
+Select display type State	显示类型:状态
+Show hexadecimal values	显示十六进制
+Show address column	显示地址列
+Show type column.	显示类型列
+Make mask case sensitive	掩码区分大小写
+Add a new Item to Group	向组内添加项
+Add, remove, or edit Tools menu items	管理工具菜单项
+Delete intermediate files of project targets	删除中间文件
+Create a new multi-project workspace	新建多工程工作区
+Manage projects within current multi-project workspace	管理多工程工作区
+Specify Software Packs used for Target	指定目标使用的软件包
+Select Software Components for the project	选择工程软件组件
+Install or update Software Packs that contain Software Components	安装/更新软件包
+Select an object on which to get Help	选择要获取帮助的对象
+Go to the KEIL Internet Support Knowledgebase	打开KEIL在线知识库
+Step one line	单步(行)
+UART# 1(&1)	串口1(&1)
+UART# 2(&2)	串口2(&2)
+UART# 3(&3)	串口3(&3)
+SVCS(&S)	版本(&S)
+Show the ULINKplus window(&U)	显示ULINKplus窗口(&U)
+Show or hide the ULINKplus Window	显示/隐藏ULINKplus
+Lint(&L)	Lint(&L)
+&Build '%s (%s)'	构建 '%s (%s)'
+&Rebuild '%s (%s)'	重新构建 '%s (%s)'
+Clean '%s (%s)'	清理 '%s (%s)'
+Tr&anslate %s	编译 %s
+Export the active project to CPRJ format	导出工程为CPRJ格式
+Export the active project to uVision 3 format	导出工程为uVision3格式
+Save &Multi-Project Workspace to uVision3 format	工作区存为uVision3格式
+Save Project &in uVision4 format	工程存为uVision4格式
+Save &Project to uVision3 format	工程存为uVision3格式
+No error message is available.	无可用错误信息。
+Attempted an unsupported operation.	尝试了不受支持的操作。
+A required resource was unavailable.	所需资源不可用。
+An unknown error has occurred.	发生未知错误。
+Encountered an improper argument.	参数不正确。
+Incorrect filename.	文件名不正确。
+Failed to open document.	打开文档失败。
+Failed to save document.	保存文档失败。
+Save changes to %1?	保存对 %1 的更改?
+Failed to create empty document.	创建空文档失败。
+The file is too large to open.	文件过大,无法打开。
+Could not start print job.	无法启动打印任务。
+Failed to launch help.	启动帮助失败。
+Internal application error.	程序内部错误。
+Command failed.	命令失败。
+Insufficient memory to perform operation.	内存不足,无法完成操作。
+Unexpected file format.	文件格式不正确。
+Cannot find this file.	找不到该文件。
+Destination disk drive is full.	目标磁盘已满。
+Enter an integer.	请输入整数。
+Enter a number.	请输入数字。
+Enter a positive integer.	请输入正整数。
+Select a button.	请选择按钮。
+Enter an integer between 0 and 255.	请输入 0 到 255 之间的整数。
+Board:	板:
+Min/Max	限值
