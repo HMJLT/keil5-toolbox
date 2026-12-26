@@ -339,7 +339,6 @@ enum Action {
     DpiOff,
     McpCopy,
     McpHelp,
-    Checkup,
     OpenProj,
     Pick,
     Close,
@@ -461,14 +460,7 @@ impl App {
                 enabled: true,
             },
             Btn {
-                r: (x1, y4, x1 + w, y4 + BTN_H),
-                label: "工程体检".to_string(),
-                action: Action::Checkup,
-                primary: false,
-                enabled: true,
-            },
-            Btn {
-                r: (x2, y4, x2 + w, y4 + BTN_H),
+                r: (x1, y4, x2 + w, y4 + BTN_H),
                 label: "打开工程".to_string(),
                 action: Action::OpenProj,
                 primary: false,
@@ -925,7 +917,7 @@ unsafe fn paint(hwnd: Hwnd, hdc: Hdc, app: &App) {
     // 版本
     draw_text(
         mem,
-        "v2.1 · by humu",
+        "v2.1.1 · by humu",
         (s(W - PAD - 180), s(8), s(W - PAD - 40), s(44)),
         C_SUB,
         app.f_small,
@@ -1222,62 +1214,6 @@ unsafe fn do_action(hwnd: Hwnd, app: &mut App, action: Action) {
             );
             let cap = wide("AI 自动化接入");
             MessageBoxW(hwnd, body.as_ptr(), cap.as_ptr(), 0x0000_0040);
-        }
-        Action::Checkup => {
-            let empty = crate::mcp::J::Obj(vec![]);
-            match crate::mcp::find_project(&empty) {
-                Ok(proj) => {
-                    let ps = proj.display().to_string();
-                    let arg = crate::mcp::J::Obj(vec![(
-                        "project".to_string(),
-                        crate::mcp::J::Str(ps.clone()),
-                    )]);
-                    type F = fn(&crate::mcp::J) -> Result<String, String>;
-                    let jobs: [(&str, F); 3] = [
-                        ("一、工程结构分类", crate::flow::tool_inventory),
-                        ("二、Flash / RAM 分区", crate::flow::tool_memory),
-                        ("三、编译审查", crate::flow::tool_audit),
-                    ];
-                    let mut rep = format!("# Keil5 Toolbox 工程体检\n\n工程：{}\n\n", ps);
-                    let mut okn = 0;
-                    for (title, f) in jobs {
-                        rep.push_str("## ");
-                        rep.push_str(title);
-                        rep.push_str("\n\n");
-                        match f(&arg) {
-                            Ok(s) => {
-                                rep.push_str(&s);
-                                okn += 1;
-                            }
-                            Err(e) => {
-                                rep.push_str("（跳过）");
-                                rep.push_str(&e);
-                            }
-                        }
-                        rep.push_str("\n\n");
-                    }
-                    let dir = std::env::temp_dir().join("Keil5Toolbox");
-                    let _ = std::fs::create_dir_all(&dir);
-                    let path = dir.join("体检报告.md");
-                    if std::fs::write(&path, rep.as_bytes()).is_ok() {
-                        let _ = std::process::Command::new("notepad.exe").arg(&path).spawn();
-                        app.msg = format!(
-                            "体检完成（{}/3 项），报告已用记事本打开：{}",
-                            okn,
-                            path.display()
-                        );
-                        app.msg_kind = 1;
-                    } else {
-                        app.msg = format!("报告写不进 {}，请检查权限", dir.display());
-                        app.msg_kind = 3;
-                    }
-                }
-                Err(_) => {
-                    app.msg = "找不到 .uvprojx。把本工具箱放到 Keil 工程目录（含 .uvprojx 的那层）再点，或设环境变量 KEIL_PROJECT 指向工程文件。".into();
-                    app.msg_kind = 2;
-                }
-            }
-            app.refresh();
         }
         Action::OpenProj => {
             let empty = crate::mcp::J::Obj(vec![]);

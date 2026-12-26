@@ -7,7 +7,7 @@
 <p>Keil µVision 5 界面本地化与 STM32 工具链自动化，单个 Windows 可执行文件。</p>
 
 <p>
-<a href="https://github.com/HMJLT/keil5-toolbox/releases/latest"><img src="https://img.shields.io/badge/release-v2.1.0-0A84FF?style=flat-square" alt="Release"></a>
+<a href="https://github.com/HMJLT/keil5-toolbox/releases/latest"><img src="https://img.shields.io/badge/release-v2.1.1-0A84FF?style=flat-square" alt="Release"></a>
 <img src="https://img.shields.io/badge/Rust-2021-000000?style=flat-square&logo=rust&logoColor=white" alt="Rust">
 <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square&logo=windows&logoColor=white" alt="Windows">
 <img src="https://img.shields.io/badge/MCP-20%20tools-6E56CF?style=flat-square" alt="MCP">
@@ -29,7 +29,7 @@ Keil5 Toolbox 处理 µVision 5 工程开发中的两项独立需求：
 
 程序为单文件 Rust 实现，无第三方 crate、无运行时依赖，不释放脚本或子进程解释器。
 
-**已核验数据**：汉化命中 2,849 条资源字符串；`verify` 逐字节比对结果为槽位外改动 0 字节，目标文件长度 12,765,464 字节保持不变；产物 674,304 字节。
+**已核验数据**：汉化命中 2,849 条资源字符串；`verify` 逐字节比对结果为槽位外改动 0 字节，目标文件长度 12,765,464 字节保持不变；产物 672,256 字节。
 
 ---
 
@@ -50,7 +50,6 @@ Keil5 Toolbox 处理 µVision 5 工程开发中的两项独立需求：
 
 | 功能 | 输出 |
 | --- | --- |
-| 工程体检 | 结构与分组统计、Flash/RAM 占用与余量、依赖排行，写入报告文件 |
 | 内存余量 | 读取 `IRAM`/`IROM` 计算芯片容量，与链接结果比对给出百分比 |
 | 模块依赖 | 扫描 `#include` 生成引用图，标记循环依赖与孤立头文件 |
 | 链接映射 | 解析 armlink map 双表结构，输出模块级 Code/RO/RW/ZI 排行 |
@@ -207,7 +206,7 @@ cargo build --release
 - 环境：Windows 11，Keil MDK 5.38a
 - 汉化：2,849 条字符串命中，246 个对话框，`verify` 槽位外改动 0 字节
 - 工具链：对真实 RoboMaster 工程执行编译、烧录与调试；`keil_memory` 输出 Flash 89.4 KB / 1.00 MB、RAM 58.1 KB / 192 KB，与 Keil 构建输出一致
-- 产物：674,304 字节，SHA-256 `40C320A57D7CFE25B678013B66FA48ABD59FBFCDB0B16B089D4CDD1C86D87C98`
+- 产物：672,256 字节，SHA-256 `551C462D14C9CA080725639D79DD5C49B3D0C61A9C246C8B5ED5FDBCC18B66C5`
 
 ---
 

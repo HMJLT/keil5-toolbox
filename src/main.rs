@@ -26,7 +26,7 @@ mod ui;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const VERSION: &str = "v2.1";
+const VERSION: &str = "v2.1.1";
 const DEFAULT_TARGET: &str = r"C:\Keil_v5\UV4\UV4.exe";
 const EMBEDDED_DICT: &str = include_str!("../dict/keil_mdk.tsv");
 
