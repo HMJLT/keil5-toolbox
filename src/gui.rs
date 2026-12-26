@@ -9,7 +9,7 @@
 use std::ffi::c_void;
 use std::path::PathBuf;
 
-use crate::{compat, dict, patch, reg};
+use crate::{compat, config, dict, patch, reg};
 
 type Hwnd = isize;
 type Hdc = isize;
@@ -43,11 +43,17 @@ const WM_NCDESTROY: u32 = 0x0082;
 const WM_GETMINMAXINFO: u32 = 0x0024;
 const WM_MOUSELEAVE: u32 = 0x02A3;
 const WM_DROPFILES: u32 = 0x0233;
+const WM_CHAR: u32 = 0x0102;
+const WM_CLOSE: u32 = 0x0010;
 
 const VK_ESCAPE: usize = 0x1B;
+const VK_BACK: usize = 0x08;
+const VK_RETURN: usize = 0x0D;
+const SW_MINIMIZE: i32 = 6;
 
 const DT_LEFT: u32 = 0x0000;
 const DT_CENTER: u32 = 0x0001;
+const DT_RIGHT: u32 = 0x0002;
 const DT_TOP: u32 = 0x0000;
 const DT_VCENTER: u32 = 0x0004;
 const DT_SINGLELINE: u32 = 0x0020;
@@ -97,6 +103,8 @@ const C_ERR: u32 = 0x0049_51F8; // RGB(248,81,73)
 const C_BTN: u32 = 0x0033_322E; // RGB(46,50,51)
 const C_BTN_HOVER: u32 = 0x0040_3E3A; // RGB(58,62,64)
 const C_BTN_DOWN: u32 = 0x002A_2926;
+const C_SWITCH_OFF: u32 = 0x0045_4842; // 开关关闭态
+const C_FIELD: u32 = 0x001E_1D1B; // 输入框底
 
 // ── FFI ──────────────────────────────────────────────────────────────
 #[repr(C)]
@@ -197,6 +205,49 @@ extern "system" {
     fn EmptyClipboard() -> i32;
     fn SetClipboardData(fmt: u32, mem: isize) -> isize;
     fn CloseClipboard() -> i32;
+    fn GetWindowRect(hwnd: Hwnd, r: *mut Rect) -> i32;
+    fn SetWindowPos(
+        hwnd: Hwnd,
+        after: Hwnd,
+        x: i32,
+        y: i32,
+        w: i32,
+        h: i32,
+        flags: u32,
+    ) -> i32;
+    fn SetFocus(hwnd: Hwnd) -> Hwnd;
+}
+
+#[link(name = "advapi32")]
+extern "system" {
+    fn RegCreateKeyExW(
+        key: isize,
+        sub: *const u16,
+        reserved: u32,
+        class: *const u16,
+        options: u32,
+        sam: u32,
+        security: *mut c_void,
+        out: *mut isize,
+        disposition: *mut u32,
+    ) -> i32;
+    fn RegOpenKeyExW(
+        key: isize,
+        sub: *const u16,
+        options: u32,
+        sam: u32,
+        out: *mut isize,
+    ) -> i32;
+    fn RegSetValueExW(
+        key: isize,
+        name: *const u16,
+        reserved: u32,
+        ty: u32,
+        data: *const u8,
+        bytes: u32,
+    ) -> i32;
+    fn RegDeleteValueW(key: isize, name: *const u16) -> i32;
+    fn RegCloseKey(key: isize) -> i32;
 }
 
 #[link(name = "kernel32")]
@@ -326,7 +377,8 @@ fn logf(s: &str) {
 
 // ── 逻辑尺寸 ──────────────────────────────────────────────────────────
 const W: i32 = 560;
-const H: i32 = 524;
+const H: i32 = 524; // 主页高度
+const H_SET: i32 = 656; // 设置页高度
 const PAD: i32 = 24;
 const BTN_H: i32 = 46;
 const BTN_GAP: i32 = 12;
@@ -339,16 +391,36 @@ enum Action {
     DpiOff,
     McpCopy,
     McpHelp,
-    OpenProj,
+    McpServer,
+    Settings,
+    Back,
+    ToggleAutostart,
+    ToggleMinimize,
+    ToggleMcp,
+    ToggleTelemetry,
+    EditPort,
+    EditEndpoint,
+    SaveCfg,
+    ResetCfg,
+    OpenCfg,
     Pick,
     Close,
+}
+
+/// 按钮形态：普通 / 主色 / 开关 / 输入框
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Normal,
+    Primary,
+    Switch,
+    Field,
 }
 
 struct Btn {
     r: (i32, i32, i32, i32), // l,t,r,b（逻辑坐标）
     label: String,
     action: Action,
-    primary: bool,
+    kind: Kind,
     enabled: bool,
 }
 
@@ -366,6 +438,14 @@ struct App {
     press: Option<Action>,
     buttons: Vec<Btn>,
     dpi: u32,
+    page: u8, // 0 主页 1 设置
+    cfg: config::Config,
+    cfg_path: PathBuf,
+    /// 正在编辑的字段
+    edit: Option<Action>,
+    edit_buf: String,
+    /// 由本工具拉起的 MCP HTTP 服务
+    mcp_child: Option<std::process::Child>,
     f_title: Hfont,
     f_status: Hfont,
     f_body: Hfont,
@@ -402,6 +482,10 @@ impl App {
     }
 
     fn layout(&mut self) {
+        if self.page == 1 {
+            self.layout_settings();
+            return;
+        }
         let (x1, x2, w) = (PAD, PAD + 250 + BTN_GAP, 250);
         let y1 = 150;
         let y2 = y1 + BTN_H + BTN_GAP;
@@ -421,52 +505,128 @@ impl App {
                 }
                 .to_string(),
                 action: if missing { Action::Pick } else { Action::Apply },
-                primary: true,
+                kind: Kind::Primary,
                 enabled: true,
             },
             Btn {
                 r: (x2, y1, x2 + w, y1 + BTN_H),
                 label: "还原英文原版".to_string(),
                 action: Action::Revert,
-                primary: false,
+                kind: Kind::Normal,
                 enabled: patched,
             },
             Btn {
                 r: (x1, y2, x1 + w, y2 + BTN_H),
                 label: "开启 DPI 兼容".to_string(),
                 action: Action::DpiOn,
-                primary: false,
+                kind: Kind::Normal,
                 enabled: !self.dpi_on,
             },
             Btn {
                 r: (x2, y2, x2 + w, y2 + BTN_H),
                 label: "关闭 DPI 兼容".to_string(),
                 action: Action::DpiOff,
-                primary: false,
+                kind: Kind::Normal,
                 enabled: self.dpi_on,
             },
             Btn {
                 r: (x1, y3, x1 + w, y3 + BTN_H),
                 label: "复制 AI 接入配置".to_string(),
                 action: Action::McpCopy,
-                primary: false,
+                kind: Kind::Normal,
                 enabled: true,
             },
             Btn {
                 r: (x2, y3, x2 + w, y3 + BTN_H),
                 label: "AI 自动化说明".to_string(),
                 action: Action::McpHelp,
-                primary: false,
+                kind: Kind::Normal,
                 enabled: true,
             },
             Btn {
-                r: (x1, y4, x2 + w, y4 + BTN_H),
-                label: "打开工程".to_string(),
-                action: Action::OpenProj,
-                primary: false,
+                r: (x1, y4, x1 + w, y4 + BTN_H),
+                label: "MCP 服务器".to_string(),
+                action: Action::McpServer,
+                kind: Kind::Normal,
+                enabled: true,
+            },
+            Btn {
+                r: (x2, y4, x2 + w, y4 + BTN_H),
+                label: "设置".to_string(),
+                action: Action::Settings,
+                kind: Kind::Normal,
                 enabled: true,
             },
         ];
+    }
+
+    /// 设置页：开关一律整行可点，输入框点一下就进入编辑
+    fn layout_settings(&mut self) {
+        let sw = 48; // 开关宽度
+        let row = |y: i32| (PAD, y, W - PAD, y + 44);
+        let mut v: Vec<Btn> = Vec::new();
+
+        v.push(Btn {
+            r: (PAD, 6, PAD + 86, 44),
+            label: "← 返回".to_string(),
+            action: Action::Back,
+            kind: Kind::Normal,
+            enabled: true,
+        });
+        for (i, act) in [
+            Action::ToggleAutostart,
+            Action::ToggleMinimize,
+            Action::ToggleMcp,
+            Action::ToggleTelemetry,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let y = 92 + i as i32 * 56;
+            v.push(Btn {
+                r: (row(y).0, row(y).1, row(y).2, row(y).3),
+                label: String::new(),
+                action: act,
+                kind: Kind::Switch,
+                enabled: true,
+            });
+        }
+        v.push(Btn {
+            r: (PAD + 108, 320, W - PAD, 366),
+            label: String::new(),
+            action: Action::EditPort,
+            kind: Kind::Field,
+            enabled: true,
+        });
+        v.push(Btn {
+            r: (PAD + 108, 380, W - PAD, 426),
+            label: String::new(),
+            action: Action::EditEndpoint,
+            kind: Kind::Field,
+            enabled: true,
+        });
+        v.push(Btn {
+            r: (PAD, 516, PAD + 250, 562),
+            label: "保存配置".to_string(),
+            action: Action::SaveCfg,
+            kind: Kind::Primary,
+            enabled: true,
+        });
+        v.push(Btn {
+            r: (PAD + 262, 516, PAD + 512, 562),
+            label: "恢复默认".to_string(),
+            action: Action::ResetCfg,
+            kind: Kind::Normal,
+            enabled: true,
+        });
+        v.push(Btn {
+            r: (PAD, 570, W - PAD, 616),
+            label: "打开配置文件所在目录".to_string(),
+            action: Action::OpenCfg,
+            kind: Kind::Normal,
+            enabled: true,
+        });
+        self.buttons = v;
     }
 
     fn hit(&self, x: i32, y: i32) -> Option<Action> {
@@ -475,8 +635,8 @@ impl App {
         if x >= cb.0 && x < cb.2 && y >= cb.1 && y < cb.3 {
             return Some(Action::Close);
         }
-        // 路径行右侧的"更换"
-        if x >= W - PAD - 44 && x < W - PAD && y >= 54 && y < 78 {
+        // 路径行右侧的"更换"（只在主页）
+        if self.page == 0 && x >= W - PAD - 44 && x < W - PAD && y >= 54 && y < 78 {
             return Some(Action::Pick);
         }
         for b in &self.buttons {
@@ -769,7 +929,12 @@ unsafe extern "system" fn wndproc(hwnd: Hwnd, msg: u32, w: usize, l: isize) -> i
                 let app = &mut *app_ptr;
                 let (x, y) = app.mouse(l);
                 logf(&format!("DOWN l={} -> {},{}, dpi={}", l, x, y, app.dpi));
-                if y < 52 && x < W - PAD - 32 {
+                let drag = if app.page == 0 {
+                    y < 52 && x < W - PAD - 32
+                } else {
+                    y < 2
+                };
+                if drag {
                     // 标题栏拖动
                     ReleaseCapture();
                     SendMessageW(hwnd, WM_NCLBUTTONDOWN, HTCAPTION, 0);
@@ -798,9 +963,69 @@ unsafe extern "system" fn wndproc(hwnd: Hwnd, msg: u32, w: usize, l: isize) -> i
             0
         }
         WM_KEYDOWN => {
+            if !app_ptr.is_null() {
+                let app = &mut *app_ptr;
+                if app.edit.is_some() {
+                    match w {
+                        VK_BACK => {
+                            app.edit_buf.pop();
+                        }
+                        VK_RETURN => {
+                            commit_edit(app);
+                        }
+                        VK_ESCAPE => {
+                            app.edit = None;
+                            app.edit_buf.clear();
+                        }
+                        _ => {}
+                    }
+                    InvalidateRect(hwnd, std::ptr::null(), 0);
+                    return 0;
+                }
+                if w == VK_ESCAPE {
+                    if app.page == 1 {
+                        app.page = 0;
+                        app.layout();
+                        resize_window(hwnd, H);
+                        InvalidateRect(hwnd, std::ptr::null(), 0);
+                    } else {
+                        DestroyWindow(hwnd);
+                    }
+                }
+                return 0;
+            }
             if w == VK_ESCAPE {
                 DestroyWindow(hwnd);
             }
+            0
+        }
+        WM_CHAR => {
+            if !app_ptr.is_null() {
+                let app = &mut *app_ptr;
+                if app.edit.is_some() {
+                    if let Some(ch) = char::from_u32(w as u32) {
+                        if !ch.is_control() && app.edit_buf.chars().count() < 200 {
+                            let numeric = app.edit == Some(Action::EditPort);
+                            if !numeric || ch.is_ascii_digit() {
+                                app.edit_buf.push(ch);
+                            }
+                        }
+                    }
+                    InvalidateRect(hwnd, std::ptr::null(), 0);
+                    return 0;
+                }
+            }
+            0
+        }
+        WM_CLOSE => {
+            if !app_ptr.is_null() {
+                let app = &mut *app_ptr;
+                if app.cfg.minimize_to_tray {
+                    ShowWindow(hwnd, SW_MINIMIZE);
+                    return 0;
+                }
+            }
+            DestroyWindow(hwnd);
             0
         }
         WM_DPICHANGED => {
@@ -823,7 +1048,8 @@ unsafe extern "system" fn wndproc(hwnd: Hwnd, msg: u32, w: usize, l: isize) -> i
         }
         WM_NCDESTROY => {
             if !app_ptr.is_null() {
-                let app = Box::from_raw(app_ptr);
+                let mut app = Box::from_raw(app_ptr);
+                stop_mcp(&mut app);
                 for f in [app.f_title, app.f_status, app.f_body, app.f_small] {
                     if f != 0 {
                         DeleteObject(f);
@@ -883,6 +1109,10 @@ fn rebuild_fonts(app: &mut App) {
 }
 
 unsafe fn paint(hwnd: Hwnd, hdc: Hdc, app: &App) {
+    if app.page == 1 {
+        paint_settings(hwnd, hdc, app);
+        return;
+    }
     let mut rc = std::mem::zeroed::<Rect>();
     GetClientRect(hwnd, &mut rc);
     let (cw, ch) = (rc.right, rc.bottom);
@@ -917,7 +1147,7 @@ unsafe fn paint(hwnd: Hwnd, hdc: Hdc, app: &App) {
     // 版本
     draw_text(
         mem,
-        "v2.1.1 · by humu",
+        &format!("{} · by humu", crate::VERSION),
         (s(W - PAD - 180), s(8), s(W - PAD - 40), s(44)),
         C_SUB,
         app.f_small,
@@ -1000,7 +1230,7 @@ unsafe fn paint(hwnd: Hwnd, hdc: Hdc, app: &App) {
             C_BTN
         } else if pressed {
             C_BTN_DOWN
-        } else if b.primary {
+        } else if b.kind == Kind::Primary {
             if hovering { C_ACCENT_HOVER } else { C_ACCENT }
         } else if hovering {
             C_BTN_HOVER
@@ -1010,7 +1240,7 @@ unsafe fn paint(hwnd: Hwnd, hdc: Hdc, app: &App) {
         fill_round(mem, l, t, r, bo, s(8), bgc);
         let fg = if !b.enabled {
             C_SUB
-        } else if b.primary {
+        } else if b.kind == Kind::Primary {
             0x00_FF_FF_FF
         } else {
             C_TEXT
@@ -1094,6 +1324,266 @@ unsafe fn paint(hwnd: Hwnd, hdc: Hdc, app: &App) {
     DeleteDC(mem);
 }
 
+unsafe fn draw_switch(hdc: Hdc, x: i32, y: i32, on: bool, hover: bool) {
+    let bg = if on {
+        if hover {
+            C_ACCENT_HOVER
+        } else {
+            C_ACCENT
+        }
+    } else if hover {
+        C_BTN_HOVER
+    } else {
+        C_SWITCH_OFF
+    };
+    fill_round(hdc, x, y, x + 48, y + 26, 13, bg);
+    let knob = 22;
+    let kx = if on { x + 48 - 2 - knob } else { x + 2 };
+    fill_round(hdc, kx, y + 2, kx + knob, y + 2 + knob, 11, 0x00FF_FFFF);
+}
+
+unsafe fn paint_settings(hwnd: Hwnd, hdc: Hdc, app: &App) {
+    let mut rc = std::mem::zeroed::<Rect>();
+    GetClientRect(hwnd, &mut rc);
+    let (cw, ch) = (rc.right, rc.bottom);
+
+    let mem = CreateCompatibleDC(hdc);
+    let bmp = CreateCompatibleBitmap(hdc, cw, ch);
+    let old_bmp = SelectObject(mem, bmp);
+    let s = |v: i32| app.scale(v);
+
+    let bg = Rect {
+        left: 0,
+        top: 0,
+        right: cw,
+        bottom: ch,
+    };
+    let brush = CreateSolidBrush(C_BG);
+    FillRect(mem, &bg, brush);
+    DeleteObject(brush);
+
+    draw_text(
+        mem,
+        "设置",
+        (s(PAD + 96), s(4), s(W - PAD - 200), s(46)),
+        C_TEXT,
+        app.f_status,
+        DT_LEFT | DT_VCENTER | DT_SINGLELINE,
+    );
+    draw_text(
+        mem,
+        "Keil5 Toolbox · by humu",
+        (s(W - PAD - 240), s(10), s(W - PAD - 40), s(42)),
+        C_SUB,
+        app.f_small,
+        DT_CENTER | DT_VCENTER | DT_SINGLELINE,
+    );
+    {
+        let hover = app.hover == Some(Action::Close);
+        if hover {
+            fill_round(mem, s(W - PAD - 26), s(13), s(W - PAD), s(39), s(6), C_BTN_HOVER);
+        }
+        draw_text(
+            mem,
+            "✕",
+            (s(W - PAD - 26), s(10), s(W - PAD), s(42)),
+            if hover { C_TEXT } else { C_SUB },
+            app.f_body,
+            DT_CENTER | DT_VCENTER | DT_SINGLELINE,
+        );
+    }
+
+    draw_text(
+        mem,
+        &format!("配置：{}", app.cfg_path.display()),
+        (s(PAD), s(50), s(W - PAD - 150), s(72)),
+        C_SUB,
+        app.f_small,
+        DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX,
+    );
+    if app.mcp_child.is_some() {
+        dot(mem, s(W - PAD - 116), s(61), s(3), C_OK);
+        draw_text(
+            mem,
+            &format!("MCP 运行中 :{}", app.cfg.mcp_port),
+            (s(W - PAD - 108), s(50), s(W - PAD), s(72)),
+            C_OK,
+            app.f_small,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE,
+        );
+    }
+
+    let labels = [
+        ("开机自启动", "登录 Windows 后自动打开本工具"),
+        ("关闭窗口时最小化", "保留在任务栏，不退出程序"),
+        ("MCP 服务器随工具启动", "在本机提供 HTTP 接口，供 AI 客户端调用"),
+        ("匿名使用统计", "可随时关闭，默认关闭"),
+    ];
+    for (i, (title, hint)) in labels.iter().enumerate() {
+        let y = 92 + i as i32 * 56;
+        draw_text(
+            mem,
+            title,
+            (s(PAD + 4), s(y), s(W - PAD - 60), s(y + 26)),
+            C_TEXT,
+            app.f_body,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE,
+        );
+        draw_text(
+            mem,
+            hint,
+            (s(PAD + 4), s(y + 24), s(W - PAD - 60), s(y + 44)),
+            C_SUB,
+            app.f_small,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+        );
+    }
+
+    draw_text(
+        mem,
+        "MCP 端口",
+        (s(PAD), s(320), s(PAD + 100), s(366)),
+        C_SUB,
+        app.f_small,
+        DT_RIGHT | DT_VCENTER | DT_SINGLELINE,
+    );
+    draw_text(
+        mem,
+        "统计地址",
+        (s(PAD), s(380), s(PAD + 100), s(426)),
+        C_SUB,
+        app.f_small,
+        DT_RIGHT | DT_VCENTER | DT_SINGLELINE,
+    );
+
+    draw_text(
+        mem,
+        "改完端口点「保存配置」；MCP 客户端填 http://127.0.0.1:端口/mcp",
+        (s(PAD), s(434), s(W - PAD), s(466)),
+        C_SUB,
+        app.f_small,
+        DT_LEFT | DT_WORDBREAK | DT_NOPREFIX,
+    );
+    draw_text(
+        mem,
+        "统计仅上报事件名、版本、CPU 架构与替换条数，不含路径、工程名与机器名；地址留空即不上报。",
+        (s(PAD), s(468), s(W - PAD), s(510)),
+        C_SUB,
+        app.f_small,
+        DT_LEFT | DT_WORDBREAK | DT_NOPREFIX,
+    );
+
+    for b in &app.buttons {
+        let (l, t, r, bo) = (s(b.r.0), s(b.r.1), s(b.r.2), s(b.r.3));
+        let hovering = app.hover == Some(b.action);
+        let pressed = app.press == Some(b.action);
+        match b.kind {
+            Kind::Switch => {
+                let on = match b.action {
+                    Action::ToggleAutostart => app.cfg.autostart,
+                    Action::ToggleMinimize => app.cfg.minimize_to_tray,
+                    Action::ToggleMcp => app.cfg.mcp_enabled,
+                    _ => app.cfg.telemetry_enabled,
+                };
+                // 整行可点，但只画右侧那枚开关
+                draw_switch(mem, s(W - PAD - 48), s(b.r.1 + 9), on, hovering);
+                let _ = (l, t, r, bo, pressed);
+            }
+            Kind::Field => {
+                let editing = app.edit == Some(b.action);
+                fill_round(mem, l, t, r, bo, s(8), C_FIELD);
+                if editing {
+                    stroke_round(mem, l, t, r, bo, s(8), C_ACCENT);
+                }
+                let text = if editing {
+                    if app.edit_buf.is_empty() {
+                        if b.action == Action::EditPort {
+                            "输入端口，如 8787".to_string()
+                        } else {
+                            "粘贴统计地址（https://…）".to_string()
+                        }
+                    } else {
+                        format!("{}_", app.edit_buf)
+                    }
+                } else if b.action == Action::EditPort {
+                    format!("{} : {}", app.cfg.mcp_host, app.cfg.mcp_port)
+                } else if app.cfg.telemetry_endpoint.is_empty() {
+                    "未设置（留空则不上报）".to_string()
+                } else {
+                    app.cfg.telemetry_endpoint.clone()
+                };
+                draw_text(
+                    mem,
+                    &text,
+                    (l + s(12), t, r - s(12), bo),
+                    if editing && !app.edit_buf.is_empty() {
+                        C_TEXT
+                    } else {
+                        C_SUB
+                    },
+                    app.f_small,
+                    DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX,
+                );
+            }
+            _ => {
+                let bgc = if !b.enabled {
+                    C_BTN
+                } else if pressed {
+                    C_BTN_DOWN
+                } else if b.kind == Kind::Primary {
+                    if hovering {
+                        C_ACCENT_HOVER
+                    } else {
+                        C_ACCENT
+                    }
+                } else if hovering {
+                    C_BTN_HOVER
+                } else {
+                    C_BTN
+                };
+                fill_round(mem, l, t, r, bo, s(8), bgc);
+                let fg = if !b.enabled {
+                    C_SUB
+                } else if b.kind == Kind::Primary {
+                    0x00_FF_FF_FF
+                } else {
+                    C_TEXT
+                };
+                draw_text(
+                    mem,
+                    &b.label,
+                    (l, t, r, bo),
+                    fg,
+                    app.f_body,
+                    DT_CENTER | DT_VCENTER | DT_SINGLELINE,
+                );
+            }
+        }
+    }
+
+    if !app.msg.is_empty() {
+        let mc = match app.msg_kind {
+            1 => C_OK,
+            2 => C_WARN,
+            3 => C_ERR,
+            _ => C_SUB,
+        };
+        draw_text(
+            mem,
+            &app.msg,
+            (s(PAD), s(622), s(W - PAD), s(648)),
+            mc,
+            app.f_small,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX,
+        );
+    }
+
+    BitBlt(hdc, 0, 0, cw, ch, mem, 0, 0, SRCCOPY);
+    SelectObject(mem, old_bmp);
+    DeleteObject(bmp);
+    DeleteDC(mem);
+}
+
 unsafe fn do_action(hwnd: Hwnd, app: &mut App, action: Action) {
     match action {
         Action::Close => {
@@ -1103,6 +1593,8 @@ unsafe fn do_action(hwnd: Hwnd, app: &mut App, action: Action) {
             if let Some(p) = pick_exe(hwnd) {
                 app.target = p;
                 app.title = product_title(&app.target);
+                app.cfg.uv4 = app.target.display().to_string();
+                let _ = app.cfg.save();
                 let t = wide(&app.title);
                 SetWindowTextW(hwnd, t.as_ptr());
                 app.msg.clear();
@@ -1215,19 +1707,122 @@ unsafe fn do_action(hwnd: Hwnd, app: &mut App, action: Action) {
             let cap = wide("AI 自动化接入");
             MessageBoxW(hwnd, body.as_ptr(), cap.as_ptr(), 0x0000_0040);
         }
-        Action::OpenProj => {
-            let empty = crate::mcp::J::Obj(vec![]);
-            match crate::mcp::tool_open(&empty) {
-                Ok(s) => {
-                    app.msg = s;
+        Action::McpServer => {
+            if app.mcp_child.is_some() {
+                stop_mcp(app);
+                app.msg = "已停止 MCP 服务器。".into();
+                app.msg_kind = 0;
+            } else {
+                match start_mcp(app) {
+                    Ok(()) => {
+                        app.msg = format!(
+                            "MCP 服务器已启动：http://{}:{}/mcp\n\
+                             客户端填这个地址即可；端口在「设置」里改。",
+                            app.cfg.mcp_host, app.cfg.mcp_port
+                        );
+                        app.msg_kind = 1;
+                    }
+                    Err(e) => {
+                        app.msg = format!("MCP 服务器启动失败：{}", e);
+                        app.msg_kind = 3;
+                    }
+                }
+            }
+            InvalidateRect(hwnd, std::ptr::null(), 0);
+        }
+        Action::Settings => {
+            commit_edit(app);
+            app.page = 1;
+            app.edit = None;
+            app.layout();
+            resize_window(hwnd, H_SET);
+            InvalidateRect(hwnd, std::ptr::null(), 0);
+        }
+        Action::Back => {
+            commit_edit(app);
+            app.page = 0;
+            app.edit = None;
+            app.layout();
+            resize_window(hwnd, H);
+            InvalidateRect(hwnd, std::ptr::null(), 0);
+        }
+        Action::ToggleAutostart => {
+            app.cfg.autostart = !app.cfg.autostart;
+            let _ = set_autostart(app.cfg.autostart);
+            let _ = app.cfg.save();
+            app.cfg_path = config::Config::path();
+            InvalidateRect(hwnd, std::ptr::null(), 0);
+        }
+        Action::ToggleMinimize => {
+            app.cfg.minimize_to_tray = !app.cfg.minimize_to_tray;
+            let _ = app.cfg.save();
+            InvalidateRect(hwnd, std::ptr::null(), 0);
+        }
+        Action::ToggleMcp => {
+            app.cfg.mcp_enabled = !app.cfg.mcp_enabled;
+            if app.cfg.mcp_enabled {
+                let _ = start_mcp(app);
+            } else {
+                stop_mcp(app);
+            }
+            let _ = app.cfg.save();
+            InvalidateRect(hwnd, std::ptr::null(), 0);
+        }
+        Action::ToggleTelemetry => {
+            app.cfg.telemetry_enabled = !app.cfg.telemetry_enabled;
+            if app.cfg.telemetry_enabled && app.cfg.telemetry_client.is_empty() {
+                app.cfg.telemetry_client = config::Config::new_client_id();
+            }
+            let _ = app.cfg.save();
+            InvalidateRect(hwnd, std::ptr::null(), 0);
+        }
+        Action::EditPort => {
+            commit_edit(app);
+            app.edit = Some(Action::EditPort);
+            // 进入编辑就清空，避免在旧值后面接着输入（8787 → 87879090）
+            app.edit_buf.clear();
+            SetFocus(hwnd);
+            InvalidateRect(hwnd, std::ptr::null(), 0);
+        }
+        Action::EditEndpoint => {
+            commit_edit(app);
+            app.edit = Some(Action::EditEndpoint);
+            app.edit_buf.clear();
+            SetFocus(hwnd);
+            InvalidateRect(hwnd, std::ptr::null(), 0);
+        }
+        Action::SaveCfg => {
+            commit_edit(app);
+            let _ = set_autostart(app.cfg.autostart);
+            match app.cfg.save() {
+                Ok(p) => {
+                    app.cfg_path = p.clone();
+                    app.msg = format!("已保存：{}", p.display());
                     app.msg_kind = 1;
                 }
                 Err(e) => {
-                    app.msg = e;
+                    app.msg = format!("保存失败：{}", e);
                     app.msg_kind = 3;
                 }
             }
-            app.refresh();
+            InvalidateRect(hwnd, std::ptr::null(), 0);
+        }
+        Action::ResetCfg => {
+            app.cfg = config::Config::default();
+            app.edit = None;
+            let _ = set_autostart(false);
+            let _ = app.cfg.save();
+            app.cfg_path = config::Config::path();
+            InvalidateRect(hwnd, std::ptr::null(), 0);
+        }
+        Action::OpenCfg => {
+            let dir = app
+                .cfg_path
+                .parent()
+                .map(|p| p.to_path_buf())
+                .unwrap_or_else(|| PathBuf::from(r"C:\ProgramData\Keil5Toolbox"));
+            let _ = std::fs::create_dir_all(&dir);
+            let _ = std::process::Command::new("explorer.exe").arg(&dir).spawn();
         }
         Action::DpiOn | Action::DpiOff => {
             let on = action == Action::DpiOn;
@@ -1334,13 +1929,33 @@ pub fn run(target: PathBuf, d: dict::Dict) -> i32 {
             press: None,
             buttons: Vec::new(),
             dpi,
+            page: 0,
+            cfg: config::Config::default(),
+            cfg_path: config::Config::path(),
+            edit: None,
+            edit_buf: String::new(),
+            mcp_child: None,
             f_title: 0,
             f_status: 0,
             f_body: 0,
             f_small: 0,
         };
+        // 上次明确选过的目标优先于自动探测
+        app.cfg = config::Config::load();
+        if !app.cfg.uv4.is_empty() {
+            let p = PathBuf::from(&app.cfg.uv4);
+            if p.is_file() {
+                app.target = p;
+                app.title = product_title(&app.target);
+                let t = wide(&app.title);
+                SetWindowTextW(hwnd, t.as_ptr());
+            }
+        }
         rebuild_fonts(&mut app);
         app.refresh();
+        if app.cfg.mcp_enabled {
+            let _ = start_mcp(&mut app);
+        }
         if app.state == patch::FileState::Missing {
             app.msg = "没有找到 UV4.exe。用命令行参数 --target 指定路径，或把工具放到 Keil 安装目录旁。".into();
             app.msg_kind = 3;
@@ -1360,6 +1975,128 @@ pub fn run(target: PathBuf, d: dict::Dict) -> i32 {
             DispatchMessageW(&msg);
         }
         0
+    }
+}
+
+// ── 设置页用的小工具 ──────────────────────────────────────────────────
+
+/// 把输入框内容写回配置
+fn commit_edit(app: &mut App) {
+    if let Some(a) = app.edit.take() {
+        let v = app.edit_buf.trim().to_string();
+        match a {
+            Action::EditPort => {
+                if let Ok(p) = v.parse::<u16>() {
+                    if p > 0 {
+                        app.cfg.mcp_port = p;
+                    }
+                }
+            }
+            Action::EditEndpoint => app.cfg.telemetry_endpoint = v,
+            _ => {}
+        }
+        app.edit_buf.clear();
+    }
+}
+
+fn resize_window(hwnd: Hwnd, h: i32) {
+    unsafe {
+        let dpi = {
+            let d = GetDpiForSystem();
+            if d == 0 {
+                96
+            } else {
+                d
+            }
+        };
+        let mut rc = std::mem::zeroed::<Rect>();
+        GetWindowRect(hwnd, &mut rc);
+        let w = rc.right - rc.left;
+        let nh = h * dpi as i32 / 96;
+        let _ = SetWindowPos(hwnd, 0, rc.left, rc.top, w, nh, 0x0004 | 0x0010);
+    }
+}
+
+const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+const RUN_NAME: &str = "Keil5Toolbox";
+const HKEY_CURRENT_USER: isize = 0x8000_0001u32 as i32 as isize;
+
+fn set_autostart(on: bool) -> std::io::Result<()> {
+    unsafe {
+        let sub: Vec<u16> = RUN_KEY.encode_utf16().chain(std::iter::once(0)).collect();
+        let name: Vec<u16> = RUN_NAME.encode_utf16().chain(std::iter::once(0)).collect();
+        if !on {
+            let mut key: isize = 0;
+            if RegOpenKeyExW(HKEY_CURRENT_USER, sub.as_ptr(), 0, 0x0002, &mut key) == 0 {
+                RegDeleteValueW(key, name.as_ptr());
+                RegCloseKey(key);
+            }
+            return Ok(());
+        }
+        let mut key: isize = 0;
+        let mut disp: u32 = 0;
+        let rc = RegCreateKeyExW(
+            HKEY_CURRENT_USER,
+            sub.as_ptr(),
+            0,
+            std::ptr::null(),
+            0,
+            0x0002,
+            std::ptr::null_mut(),
+            &mut key,
+            &mut disp,
+        );
+        if rc != 0 {
+            return Err(std::io::Error::from_raw_os_error(rc));
+        }
+        let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("Keil5Toolbox.exe"));
+        let val: Vec<u16> = format!("\"{}\"", exe.display())
+            .encode_utf16()
+            .chain(std::iter::once(0))
+            .collect();
+        let rc = RegSetValueExW(
+            key,
+            name.as_ptr(),
+            0,
+            1, // REG_SZ
+            val.as_ptr() as *const u8,
+            (val.len() * 2) as u32,
+        );
+        RegCloseKey(key);
+        if rc != 0 {
+            return Err(std::io::Error::from_raw_os_error(rc));
+        }
+        Ok(())
+    }
+}
+
+fn start_mcp(app: &mut App) -> Result<(), String> {
+    if app.mcp_child.is_some() {
+        return Ok(());
+    }
+    use std::os::windows::process::CommandExt;
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let child = std::process::Command::new(exe)
+        .args([
+            "mcp",
+            "--http",
+            "--port",
+            &app.cfg.mcp_port.to_string(),
+        ])
+        .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    app.mcp_child = Some(child);
+    Ok(())
+}
+
+fn stop_mcp(app: &mut App) {
+    if let Some(mut c) = app.mcp_child.take() {
+        let _ = c.kill();
+        let _ = c.wait();
     }
 }
 

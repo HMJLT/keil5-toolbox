@@ -90,6 +90,19 @@ impl<'a> Cur<'a> {
         self.p = next;
         Some((s, Some((start, units))))
     }
+    /// WORD length-prefixed UTF-16 (classic MENU templates)
+    /// returns (text, units, text_offset)
+    fn wstr(&mut self) -> Option<(String, usize, usize)> {
+        let len = crate::pe::rd_u16(self.d, self.p)? as usize;
+        let start = self.p + 2;
+        let bytes = len.checked_mul(2)?;
+        if start.checked_add(bytes)? > self.d.len() {
+            return None;
+        }
+        let s = decode_utf16(&self.d[start..start + bytes]);
+        self.p = start + bytes;
+        Some((s, len, start))
+    }
     /// NUL-terminated string only
     fn z(&mut self) -> Option<(String, usize, usize)> {
         let (s, units, next) = read_utf16z(self.d, self.p, 4096)?;
@@ -104,17 +117,13 @@ pub fn collect(pe: &Pe, raw_scan: bool) -> (Vec<UiStr>, Stats) {
 
     for leaf in pe.leaves() {
         match leaf.typ {
-            RT_MENU => match parse_menu(pe, &leaf) {
-                Some(mut v) => {
-                    st.menu_ok += 1;
-                    out.append(&mut v);
-                }
-                None => {
-                    st.menu_bad += 1;
-                    if raw_scan {
-                        out.append(&mut scan_block(pe, &leaf, "menu-scan"));
-                    }
-                }
+            RT_MENU => {
+                // µVision ships MFC-style menu templates whose item layout does not
+                // match plain MENU/MENUEX in every block, so a structured parse can
+                // both drop items and mis-locate offsets. Sweep the block instead:
+                // every caption is a NUL-terminated run of printable UI characters.
+                st.menu_ok += 1;
+                out.append(&mut scan_menu(pe, &leaf));
             },
             RT_DIALOG => match parse_dialog(pe, &leaf) {
                 Some(mut v) => {
@@ -200,6 +209,21 @@ fn push_menu_str(res: &mut Vec<UiStr>, block: &str, next: usize, text: String, u
     });
 }
 
+/// classic MENU items carry a WORD length prefix instead of a NUL terminator.
+fn push_menu_wstr(res: &mut Vec<UiStr>, block: &str, text_off: usize, text: String, units: usize) {
+    if text.trim().is_empty() || units == 0 {
+        return;
+    }
+    res.push(UiStr {
+        off: text_off,
+        units,
+        enc: Enc::LenPrefixed { prefix_off: text_off - 2 },
+        text,
+        block: block.to_string(),
+        kind: "menu",
+    });
+}
+
 fn menu_classic(cur: &mut Cur, block: &str, depth: usize, res: &mut Vec<UiStr>) -> bool {
     if depth > 8 {
         return false;
@@ -213,11 +237,12 @@ fn menu_classic(cur: &mut Cur, block: &str, depth: usize, res: &mut Vec<UiStr>) 
             return true;
         }
         if flags & 0x10 != 0 {
-            let (text, units, next) = match cur.z() {
+            // popup: no menu id, the caption follows immediately
+            let (text, units, at) = match cur.wstr() {
                 Some(v) => v,
                 None => return false,
             };
-            push_menu_str(res, block, next, text, units);
+            push_menu_wstr(res, block, at, text, units);
             if !menu_classic(cur, block, depth + 1, res) {
                 return false;
             }
@@ -225,11 +250,11 @@ fn menu_classic(cur: &mut Cur, block: &str, depth: usize, res: &mut Vec<UiStr>) 
             if cur.u16().is_none() {
                 return false;
             }
-            let (text, units, next) = match cur.z() {
+            let (text, units, at) = match cur.wstr() {
                 Some(v) => v,
                 None => return false,
             };
-            push_menu_str(res, block, next, text, units);
+            push_menu_wstr(res, block, at, text, units);
         }
     }
 }
@@ -554,6 +579,63 @@ pub fn scan_file(pe: &Pe, want: &dyn Fn(&str) -> bool) -> Vec<UiStr> {
 /// UTF-16 characters that sits right after a NUL (or at the block start) becomes a
 /// candidate. Numeric fields can never match this pattern for long, and each run is
 /// written back inside its own unit window, so the block layout is untouched.
+/// Sweep a menu resource for NUL-terminated captions.
+/// Menu templates interleave flag/id words with the captions, so the generic
+/// `scan_block` (which only accepts strings that start right after a NUL) misses
+/// most items. Here every position is a candidate, and a run is accepted only
+/// when it is made of printable UI characters and ends with NUL.
+fn scan_menu(pe: &Pe, leaf: &Leaf) -> Vec<UiStr> {
+    let d = &pe.data;
+    let end = match leaf.off.checked_add(leaf.size) {
+        Some(e) if e <= d.len() => e,
+        _ => return Vec::new(),
+    };
+    let block = format!("MENU {}", leaf.name);
+    let mut res = Vec::new();
+    let mut p = leaf.off;
+    while p + 6 <= end {
+        let start = p;
+        let mut units: Vec<u16> = Vec::new();
+        let mut q = p;
+        loop {
+            if q + 1 >= end {
+                units.clear();
+                break;
+            }
+            let u = u16::from_le_bytes([d[q], d[q + 1]]);
+            if u == 0 {
+                break;
+            }
+            let ok = (0x20..0x7f).contains(&u) || (0xa0..0x100).contains(&u) || u == b'\t' as u16;
+            if !ok || units.len() > 240 {
+                units.clear();
+                break;
+            }
+            units.push(u);
+            q += 2;
+        }
+        if units.is_empty() {
+            p += 2;
+            continue;
+        }
+        if units.len() >= 3 {
+            let text = String::from_utf16_lossy(&units);
+            if text.trim().len() >= 3 {
+                res.push(UiStr {
+                    off: start,
+                    units: units.len(),
+                    enc: Enc::ZeroTerm,
+                    text,
+                    block: block.clone(),
+                    kind: "menu",
+                });
+            }
+        }
+        p = q + 2;
+    }
+    res
+}
+
 fn scan_block(pe: &Pe, leaf: &Leaf, kind: &'static str) -> Vec<UiStr> {
     let d = &pe.data;
     let end = match leaf.off.checked_add(leaf.size) {

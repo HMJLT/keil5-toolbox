@@ -1425,6 +1425,50 @@ fn tool_schema(t: &ToolDef) -> J {
 
 // ============================================================ MCP 循环
 
+thread_local! {
+    /// HTTP 传输时把响应捕获到内存，而不是写到 stdout。
+    static CAP: std::cell::RefCell<Option<Vec<u8>>> = std::cell::RefCell::new(None);
+}
+
+struct CapWriter;
+
+impl Write for CapWriter {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        let captured = CAP.with(|c| {
+            let mut b = c.borrow_mut();
+            match b.as_mut() {
+                Some(v) => {
+                    v.extend_from_slice(buf);
+                    true
+                }
+                None => false,
+            }
+        });
+        if !captured {
+            let mut o = std::io::stdout();
+            o.write_all(buf)?;
+        }
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// 处理一条 JSON-RPC 请求并返回响应正文；无响应（通知）时返回 None。
+/// stdio 与 HTTP 两种传输共用同一套协议实现。
+pub fn handle_str(line: &str) -> Option<String> {
+    let prev = CAP.with(|c| c.replace(Some(Vec::new())));
+    handle(line);
+    let buf = CAP.with(|c| c.replace(prev)).unwrap_or_default();
+    if buf.is_empty() {
+        None
+    } else {
+        Some(String::from_utf8_lossy(&buf).trim_end().to_string())
+    }
+}
+
 fn emit(out: &mut impl Write, v: J) {
     let s = v.to_json();
     let _ = writeln!(out, "{}", s);
@@ -1432,8 +1476,7 @@ fn emit(out: &mut impl Write, v: J) {
 }
 
 fn reply_ok(mid: &J, text: String) {
-    let stdout = std::io::stdout();
-    let mut out = stdout.lock();
+    let mut out = CapWriter;
     emit(
         &mut out,
         J::Obj(vec![
@@ -1457,8 +1500,7 @@ fn reply_ok(mid: &J, text: String) {
 }
 
 fn reply_err(mid: &J, text: String) {
-    let stdout = std::io::stdout();
-    let mut out = stdout.lock();
+    let mut out = CapWriter;
     emit(
         &mut out,
         J::Obj(vec![
@@ -1482,8 +1524,7 @@ fn reply_err(mid: &J, text: String) {
 }
 
 fn reply_raw(mid: &J, result: J) {
-    let stdout = std::io::stdout();
-    let mut out = stdout.lock();
+    let mut out = CapWriter;
     emit(
         &mut out,
         J::Obj(vec![
@@ -1549,8 +1590,7 @@ fn handle(line: &str) {
         }
         _ => {
             if !matches!(mid, J::Null) {
-                let stdout = std::io::stdout();
-                let mut out = stdout.lock();
+                let mut out = CapWriter;
                 emit(
                     &mut out,
                     J::Obj(vec![
@@ -1570,8 +1610,36 @@ fn handle(line: &str) {
     }
 }
 
-/// 进入 MCP stdio 服务循环。返回进程退出码。
+/// 进入 MCP 服务循环。返回进程退出码。
+/// 默认 stdio（AI 客户端用管道拉起）；`--http [--port N]` 走本地 HTTP。
 pub fn run() -> i32 {
+    let argv: Vec<String> = std::env::args().collect();
+    let mut http = false;
+    let mut port: u16 = 0;
+    let mut i = 2;
+    while i < argv.len() {
+        match argv[i].as_str() {
+            "--http" => http = true,
+            "--port" => {
+                i += 1;
+                if let Some(v) = argv.get(i) {
+                    if let Ok(p) = v.parse::<u16>() {
+                        port = p;
+                    }
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+
+    if http {
+        let cfg = crate::config::Config::load();
+        let p = if port != 0 { port } else { cfg.mcp_port };
+        let host = cfg.mcp_host.clone();
+        return crate::httpsrv::serve(&host, p);
+    }
+
     let stdin = std::io::stdin();
     for line in stdin.lock().lines() {
         let line = match line {

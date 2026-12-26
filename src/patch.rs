@@ -669,6 +669,13 @@ fn dedup_names(plan: &mut Plan) {
     let mut used: std::collections::HashSet<String> = std::collections::HashSet::new();
     let mut keep = vec![true; plan.hits.len()];
     for i in order {
+        // 菜单项（含右键上下文菜单）允许重复：µVision 只有在**顶层菜单栏标题**
+        // 重名时才报 `The top level menu '…' already exists`，而标题来自 STRING
+        // 块（见 title_block）。对菜单项做唯一化只会让重复出现的条目整条退回英文，
+        // 表现就是"右键菜单还夹着英文"。
+        if plan.hits[i].kind == "menu" {
+            continue;
+        }
         if !name_like(&plan.hits[i]) {
             continue;
         }
@@ -677,9 +684,9 @@ fn dedup_names(plan: &mut Plan) {
         // 只剩"两处真的译成同一个词"才会撞——那种情况必须留一条英文，
         // 否则 µVision 会报 `The top level menu '…' already exists` 直接退出。
         let (bucket, k) = if is_title {
-            ("A", plan.hits[i].replacement.clone())
+            ("A".to_string(), plan.hits[i].replacement.clone())
         } else {
-            ("N", name_key(&plan.hits[i].replacement))
+            ("N".to_string(), name_key(&plan.hits[i].replacement))
         };
         if !used.insert(format!("{}:{}", bucket, k)) {
             keep[i] = false;

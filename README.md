@@ -7,10 +7,11 @@
 <p>Keil µVision 5 界面本地化与 STM32 工具链自动化，单个 Windows 可执行文件。</p>
 
 <p>
-<a href="https://github.com/HMJLT/keil5-toolbox/releases/latest"><img src="https://img.shields.io/badge/release-v2.1.1-0A84FF?style=flat-square" alt="Release"></a>
+<a href="https://github.com/HMJLT/keil5-toolbox/releases/latest"><img src="https://img.shields.io/badge/release-v2.2.0-0A84FF?style=flat-square" alt="Release"></a>
 <img src="https://img.shields.io/badge/Rust-2021-000000?style=flat-square&logo=rust&logoColor=white" alt="Rust">
 <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square&logo=windows&logoColor=white" alt="Windows">
 <img src="https://img.shields.io/badge/MCP-20%20tools-6E56CF?style=flat-square" alt="MCP">
+<img src="https://img.shields.io/badge/deps-0%20crates-2F9E44?style=flat-square" alt="Dependencies">
 <img src="https://img.shields.io/badge/license-MIT-2F9E44?style=flat-square" alt="License">
 </p>
 
@@ -24,12 +25,12 @@
 
 Keil5 Toolbox 处理 µVision 5 工程开发中的两项独立需求：
 
-1. **界面本地化** —— 将 `UV4.exe` 内的菜单、对话框与字符串表替换为中文，采用等长字节覆盖，不修改 PE 结构，可完整还原。
+1. **界面本地化** —— 将 `UV4.exe` 内的菜单、右键菜单、对话框与字符串表替换为中文，采用等长字节覆盖，不修改 PE 结构，可完整还原。
 2. **工具链自动化** —— 以 [Model Context Protocol](https://modelcontextprotocol.io/) 服务形式暴露 20 个工具，使 AI 客户端可以解析工程、编译、读取并解释错误、修改源码、烧录与调试，并输出 Flash/RAM 占用、模块依赖、链接映射等工程分析结果。
 
 程序为单文件 Rust 实现，无第三方 crate、无运行时依赖，不释放脚本或子进程解释器。
 
-**已核验数据**：汉化命中 2,849 条资源字符串；`verify` 逐字节比对结果为槽位外改动 0 字节，目标文件长度 12,765,464 字节保持不变；产物 672,256 字节。
+**已核验数据**：汉化命中 3,092 条资源字符串（菜单 40/40、对话框 241/246、字符串表 259/259）；`verify` 逐字节比对结果为槽位外改动 0 字节，目标文件长度 12,765,464 字节保持不变；产物 711,680 字节。
 
 ---
 
@@ -39,12 +40,28 @@ Keil5 Toolbox 处理 µVision 5 工程开发中的两项独立需求：
 
 | 项目 | 说明 |
 | --- | --- |
-| 覆盖范围 | 菜单（`RT_MENU`）、对话框（`RT_DIALOG`/`DLGTEMPLATEEX`）、字符串表（`RT_STRING`），共 246 个对话框 |
+| 覆盖范围 | 菜单（`RT_MENU`，含编辑器与工程树的右键菜单）、对话框（`RT_DIALOG`/`DLGTEMPLATEEX`）、字符串表（`RT_STRING`），共 246 个对话框 |
 | 写入方式 | 等长字节覆盖，不重排资源、不修改节表、不影响签名段 |
 | 编码处理 | 控件与标题分流写入，见[实现说明](#编码分流) |
 | 可逆性 | 改前生成 `UV4.exe.keilcn-bak` 与 SHA-256；一键还原 |
 | 校验 | `keil5-toolbox verify` 输出逐字节差异报告 |
 | 授权影响 | 不修改启动路径、快捷方式与注册表，Community 授权校验正常通过 |
+
+菜单块的结构化解析在 MFC 变体上不可靠（popup 项可能附带 ID，版本与前导字段长度不一致），因此改为块内全文扫描：以 NUL 结尾、字符集受限（可打印 ASCII / Latin-1 / Tab）、长度 ≥3 的串一律纳入候选，交由词典匹配决定是否替换。
+
+### 设置面板
+
+程序内提供独立设置页，配置写入 `%ProgramData%\Keil5Toolbox\config.json`（不可写时回退 `%LOCALAPPDATA%\Keil5Toolbox\config.json`）：
+
+| 项目 | 说明 |
+| --- | --- |
+| 开机自启动 | 写入 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`，值名 `Keil5Toolbox` |
+| 关闭窗口时最小化 | 关闭按钮不退出进程，保留后台 MCP 服务 |
+| MCP 服务器随工具启动 | 勾选后启动即拉起本地 HTTP 服务 |
+| 监听地址与端口 | GUI 内直接编辑，默认 `127.0.0.1:8787`，端口改动即时落盘 |
+| 匿名使用统计 | 默认关闭，需同时勾选开关并填写地址才会发送 |
+
+统计载荷仅含事件名、版本、CPU 架构、客户端匿名标识与替换条目数，不含路径、工程名与机器名；地址留空则完全不上报。
 
 ### 工程分析
 
@@ -57,7 +74,9 @@ Keil5 Toolbox 处理 µVision 5 工程开发中的两项独立需求：
 
 ### MCP 接口
 
-以 stdio 承载 JSON-RPC，客户端配置示例：
+两种承载方式，同一套工具集。
+
+**stdio**（客户端自行拉起进程）：
 
 ```json
 {
@@ -71,6 +90,17 @@ Keil5 Toolbox 处理 µVision 5 工程开发中的两项独立需求：
 }
 ```
 
+**HTTP**（工具常驻，端口可在设置页修改）：
+
+```
+keil5-toolbox mcp --http --port 8787
+```
+
+```
+GET  http://127.0.0.1:8787/       运行状态
+POST http://127.0.0.1:8787/mcp    JSON-RPC 端点
+```
+
 接入后可按任务粒度下达指令，例如：
 
 > 读取 `main.c` 第 30 行，将常量 100 改为 200，编译；若报错则依据诊断修复并重新编译，最后烧录。
@@ -81,19 +111,19 @@ Keil5 Toolbox 处理 µVision 5 工程开发中的两项独立需求：
 
 1. 从 [Releases](https://github.com/HMJLT/keil5-toolbox/releases/latest) 获取 `Keil5Toolbox.exe`，直接运行（无需安装）。
 2. 点击「开始汉化」：自动定位 `UV4.exe`、备份并写入；点击「还原英文原版」可回退。
-3. 点击「复制 AI 接入配置」，粘贴到 MCP 客户端配置并重启客户端。
+3. 需要 AI 接入时进入「设置」，打开 MCP 服务器开关并确认端口，再按上节配置客户端。
 4. 如需高 DPI 环境下的菜单残影修复，点击「开启 DPI 兼容」。
 
 命令行接口：
 
 ```
-keil5-toolbox                      图形界面
-keil5-toolbox mcp                  MCP 服务（stdio）
-keil5-toolbox apply | revert       应用 / 还原汉化
-keil5-toolbox status | verify      状态 / 逐字节校验
-keil5-toolbox list | export        列出可替换字符串 / 导出对照表
-keil5-toolbox dpi on | off | status  DPI 兼容开关
-keil5-toolbox check                自检
+keil5-toolbox                          图形界面
+keil5-toolbox mcp [--http] [--port N]  MCP 服务（stdio 或 HTTP）
+keil5-toolbox apply | revert           应用 / 还原汉化
+keil5-toolbox status | verify          状态 / 逐字节校验
+keil5-toolbox list | export            列出可替换字符串 / 导出对照表
+keil5-toolbox dpi on | off | status    DPI 兼容开关
+keil5-toolbox check                    自检
 ```
 
 ---
@@ -160,6 +190,10 @@ keil5-toolbox check                自检
 
 例外为 `Options for Target` 的十个页签：本质是 `SysTabControl32` 子项而非标题，按 CP1252 处理，在实现中以对话框 ID 白名单单独声明。
 
+### 去重策略
+
+同名译文默认全局唯一化，避免多语言块互相覆盖。菜单项例外：同一英文键在不同菜单块内重复出现时各自独立翻译，仅在块内去重——否则第二处及以后会被退回英文，表现为「右键菜单仍夹着英文」。
+
 ### 可逆性与校验
 
 - 写入前备份原文件与 SHA-256 摘要，还原时校验摘要一致。
@@ -168,7 +202,7 @@ keil5-toolbox check                自检
 
 ### 依赖
 
-无第三方 crate。所需能力均为自实现：JSON 序列化、SHA-256、PE 头与资源目录遍历、`DLGTEMPLATEEX` 读写、`.uvprojx` 容错解析（兼容旧版本写出的不配对标签）、armlink map 双表解析。
+无第三方 crate。所需能力均为自实现：JSON 序列化、SHA-256、PE 头与资源目录遍历、`DLGTEMPLATEEX` 读写、`.uvprojx` 容错解析（兼容旧版本写出的不配对标签）、armlink map 双表解析、HTTP/1.1 最小服务端、WinHTTP 上报。
 
 ---
 
@@ -176,16 +210,20 @@ keil5-toolbox check                自检
 
 ```
 Keil5Toolbox.exe
-├── GUI                 Win32 自绘窗口，DPI 感知
+├── GUI                 Win32 自绘窗口，DPI 感知，主页 + 设置页
 ├── 本地化引擎
 │   ├── pe.rs           PE 头、节表、资源目录
 │   ├── res.rs          RT_DIALOG / RT_MENU / RT_STRING 编解码
 │   ├── gbk.rs          CP1252 走私与 CP936 标题双通道
 │   ├── patch.rs        等长覆盖、备份、还原、校验
 │   └── dict/           内嵌中英对照字典（编译期 include_str!）
-└── MCP 服务
-    ├── mcp.rs          JSON-RPC、uvprojx 解析、构建日志解析、15 个工具
-    └── flow.rs         inventory / memory / modules / map / audit
+├── MCP 服务
+│   ├── mcp.rs          JSON-RPC、uvprojx 解析、构建日志解析、20 个工具
+│   ├── httpsrv.rs      std::net 手写 HTTP/1.1，POST /mcp
+│   └── flow.rs         inventory / memory / modules / map / audit
+└── 运行支撑
+    ├── config.rs       %ProgramData% 配置读写
+    └── telemetry.rs    可选匿名统计（WinHTTP），默认关闭
 ```
 
 ---
@@ -203,10 +241,12 @@ cargo build --release
 
 ## 验证记录
 
-- 环境：Windows 11，Keil MDK 5.38a
-- 汉化：2,849 条字符串命中，246 个对话框，`verify` 槽位外改动 0 字节
+- 环境：Windows 11，Keil MDK 5.38a，缩放 150%（DPI 144）
+- 汉化：3,092 条字符串命中，菜单 40/40，246 个对话框，`verify` 槽位外改动 0 字节
+- 界面：应用后启动 UV4，窗口标题正常，未出现 `The top level menu already exists`，顶层菜单与右键菜单均为中文
+- MCP：`GET /` 返回 200；`POST /mcp` 的 `tools/list` 返回 20 个工具；端口改至 9090 后服务随之迁移
 - 工具链：对真实 RoboMaster 工程执行编译、烧录与调试；`keil_memory` 输出 Flash 89.4 KB / 1.00 MB、RAM 58.1 KB / 192 KB，与 Keil 构建输出一致
-- 产物：672,256 字节，SHA-256 `551C462D14C9CA080725639D79DD5C49B3D0C61A9C246C8B5ED5FDBCC18B66C5`
+- 产物：711,680 字节，SHA-256 `1F85E15664D6113E850CDC73FC0D9F33F112763B3254C57FDE0FD09BE10E9C05`
 
 ---
 

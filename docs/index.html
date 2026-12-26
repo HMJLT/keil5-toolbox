@@ -161,6 +161,7 @@ footer{border-top:1px solid var(--line-soft);margin-top:110px;padding:40px 0 60p
       <a href="#analysis">工程分析</a>
       <a href="#tools">工具参考</a>
       <a href="#integrate">接入</a>
+      <a href="#settings">设置</a>
       <a href="#specs">规格</a>
     </div>
     <a class="nav-btn" href="https://github.com/HMJLT/keil5-toolbox/releases/latest">下载</a>
@@ -168,11 +169,11 @@ footer{border-top:1px solid var(--line-soft);margin-top:110px;padding:40px 0 60p
 </nav>
 
 <header id="top" class="wrap">
-  <div class="eyebrow">Keil µVision 5 · Windows 10 / 11 · <b>v2.1.1</b></div>
+  <div class="eyebrow">Keil µVision 5 · Windows 10 / 11 · <b>v2.2.0</b></div>
   <h1>界面本地化。<br><span class="dim">工具链自动化。</span></h1>
   <p class="lede">Keil5 Toolbox 以等长字节覆盖替换 µVision 5 的界面资源，并通过 MCP 服务暴露 20 个工具，使模型可以解析工程、编译、修改源码、烧录与调试。单文件、无运行时依赖。<strong>所有修改均可还原。</strong></p>
   <div class="cta">
-    <a class="pill pill-p" href="https://github.com/HMJLT/keil5-toolbox/releases/latest">下载 v2.1.1</a>
+    <a class="pill pill-p" href="https://github.com/HMJLT/keil5-toolbox/releases/latest">下载 v2.2.0</a>
     <a class="pill pill-s" href="https://github.com/HMJLT/keil5-toolbox">查看源码 <span class="ar">↗</span></a>
   </div>
 
@@ -199,7 +200,7 @@ footer{border-top:1px solid var(--line-soft);margin-top:110px;padding:40px 0 60p
   <div class="split">
     <div class="rise">
       <table>
-        <tr><td>覆盖对象</td><td>246 个对话框、全部菜单项与字符串表条目</td></tr>
+        <tr><td>覆盖对象</td><td>246 个对话框、40 组菜单（含右键菜单）、字符串表条目，共 3,092 条命中</td></tr>
         <tr><td>写入方式</td><td>槽位内等长覆盖，不新增资源段</td></tr>
         <tr><td>编码策略</td><td>控件与标题分流，见右侧</td></tr>
         <tr><td>备份</td><td><em>UV4.exe.keilcn-bak</em> 与 SHA-256 摘要</td></tr>
@@ -256,7 +257,7 @@ RAM    58.1 KB / 192.0 KB   [##############--------------------]  30.3%   剩余
   <div class="rise">
     <div class="sec-no">03 — MCP Tools</div>
     <h2>20 个工具，覆盖完整开发流程</h2>
-    <p class="sec-lede">以 stdio 承载 JSON-RPC，工具按职责分为五组。烧录类工具要求显式确认参数，避免误操作。</p>
+    <p class="sec-lede">以 stdio 或本地 HTTP 承载 JSON-RPC，工具按职责分为五组。烧录类工具要求显式确认参数，避免误操作。</p>
   </div>
 
   <div class="split" style="margin-top:40px">
@@ -352,9 +353,32 @@ RAM    58.1 KB / 192.0 KB   [##############--------------------]  30.3%   剩余
   </div>
 </section>
 
+<section id="settings" class="wrap">
+  <div class="rise">
+    <div class="sec-no">05 — Configuration</div>
+    <h2>设置集中在一页</h2>
+    <p class="sec-lede">端口、自启动、窗口行为与统计开关统一收拢，配置落到固定路径，GUI 内直接编辑，不需要手改 JSON。</p>
+  </div>
+
+  <div class="split" style="grid-template-columns:0.86fr 1fr;gap:52px;margin-top:40px">
+    <div class="rise">
+      <img src="settings.png" alt="设置面板" style="width:100%;border-radius:14px;border:1px solid var(--line);display:block">
+    </div>
+    <div class="rise">
+      <table>
+        <tr><td>配置文件</td><td>%ProgramData%\Keil5Toolbox\config.json，不可写时回退 LOCALAPPDATA</td></tr>
+        <tr><td>开机自启动</td><td>写入 HKCU Run 键，值名 <em>Keil5Toolbox</em>，可在界面撤销</td></tr>
+        <tr><td>关闭窗口时最小化</td><td>不退出进程，后台 MCP 服务保持在线</td></tr>
+        <tr><td>MCP 监听</td><td>地址与端口 GUI 内编辑，默认 <em>127.0.0.1:8787</em>，保存即落盘</td></tr>
+        <tr><td>匿名统计</td><td>默认关闭，需同时勾选开关并填写地址才会发送</td></tr>
+        <tr><td>统计载荷</td><td>事件名、版本、CPU 架构、匿名客户端标识、替换条目数；不含路径、工程名与机器名</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
 <section id="specs" class="wrap">
   <div class="rise">
-    <div class="sec-no">05 — Specifications</div>
+    <div class="sec-no">06 — Specifications</div>
     <h2>技术规格</h2>
   </div>
   <div class="split" style="grid-template-columns:1fr 1fr">
@@ -363,13 +387,13 @@ RAM    58.1 KB / 192.0 KB   [##############--------------------]  30.3%   剩余
         <tr><td>运行时</td><td>Windows 10 / 11 x64，无需 .NET、Python 或 VC 运行库</td></tr>
         <tr><td>语言</td><td>Rust 2021，构建要求 1.70 以上</td></tr>
         <tr><td>依赖</td><td>无第三方 crate，所需能力自实现</td></tr>
-        <tr><td>产物</td><td>672,256 字节，单文件</td></tr>
-        <tr><td>协议</td><td>Model Context Protocol，stdio JSON-RPC</td></tr>
+        <tr><td>产物</td><td>711,680 字节，单文件</td></tr>
+        <tr><td>协议</td><td>Model Context Protocol，stdio 与 HTTP 双通道</td></tr>
       </table>
     </div>
     <div class="rise">
       <table>
-        <tr><td>本地化范围</td><td>246 个对话框，2,849 条字符串</td></tr>
+        <tr><td>本地化范围</td><td>246 个对话框、40 组菜单，3,092 条字符串</td></tr>
         <tr><td>校验方式</td><td>逐字节比对，槽位外改动 0 字节</td></tr>
         <tr><td>兼容性</td><td>Keil MDK 5.38a 实测；不改启动路径与注册表</td></tr>
         <tr><td>许可</td><td>MIT</td></tr>
@@ -381,13 +405,13 @@ RAM    58.1 KB / 192.0 KB   [##############--------------------]  30.3%   剩余
 
 <div class="wrap">
   <div class="dl rise">
-    <h2>下载 v2.1.1</h2>
+    <h2>下载 v2.2.0</h2>
     <p>单文件，直接运行。修改前自动备份，可完整还原。</p>
     <div class="cta" style="margin-top:28px">
       <a class="pill pill-p" href="https://github.com/HMJLT/keil5-toolbox/releases/latest">获取 Keil5Toolbox.exe</a>
       <a class="pill pill-s" href="https://github.com/HMJLT/keil5-toolbox">浏览仓库</a>
     </div>
-    <div class="hash">SHA-256&nbsp;&nbsp;<span>551C462D14C9CA080725639D79DD5C49B3D0C61A9C246C8B5ED5FDBCC18B66C5</span></div>
+    <div class="hash">SHA-256&nbsp;&nbsp;<span>1F85E15664D6113E850CDC73FC0D9F33F112763B3254C57FDE0FD09BE10E9C05</span></div>
   </div>
 </div>
 

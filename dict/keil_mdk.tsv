@@ -2357,3 +2357,81 @@ Select a button.	请选择按钮。
 Enter an integer between 0 and 255.	请输入 0 到 255 之间的整数。
 Board:	板:
 Min/Max	限值
+
+## ========== 菜单 / 右键菜单补充 ==========
+&Rebuild target	重新编译目标
+&Build target	编译目标
+Tr&anslate File	翻译文件
+Show I&nclude File Dependencies	显示包含文件依赖
+O&ptions...	选项
+Mana&ge Project Items...	管理工程项
+&Open File	打开文件
+Open &List File	打开列表文件
+Open &Map File	打开映射文件
+Op&en Build Log	打开编译日志
+Open &Documentation	打开文档
+&Auto Hide	自动隐藏
+&Case Sensitive	区分大小写
+New Horizontal Tab Group	新建水平选项卡组
+New Vertical Tab Group	新建垂直选项卡组
+Move To Next Tab Group	移到下一选项卡组
+Move To Previous Tab Group	移到上一选项卡组
+Close All But This	关闭其他
+Close &All	全部关闭
+Copy Full Path	复制完整路径
+Open Containing Folder	打开所在文件夹
+&Collapse All	全部折叠
+Scan &Current Editor Files	扫描当前编辑器文件
+&Display Modules	显示模块
+Insert/Remove &Breakpoint	插入/移除断点
+&Run to Cursor line	运行到光标行
+&Insert/Remove Bookmark	插入/移除书签
+&Next Bookmark	下一书签
+&Previous Bookmark	上一书签
+&Clear All Bookmarks	清除全部书签
+Toggle &Breakpoint	切换断点
+Hexadecimal Values	十六进制值
+&Hex Mode	十六进制模式
+&Dynamic	动态
+Number Base	数字进制
+Output Base	输出进制
+Word Format	字格式
+&Clear Data	清除数据
+&Clear Window	清除窗口
+&Start Group	开始分组
+&Update Times	更新时间
+&Horz. Center	水平居中
+&Vert. Center	垂直居中
+A&dd Group...	添加分组
+Space &Evenly	均匀分布
+&Align Controls	对齐控件
+&Center in View	视图居中
+&Copy Button Image	复制按钮图像
+Adaptive Min / Max	自适应最小/最大
+Font and Colors...	字体和颜色
+I&nstruction Trace	指令跟踪
+&Show Disassembly at Address...	在地址处显示反汇编
+Set Program Counter	设置程序计数器
+&Load Hex or Object file...	加载 Hex 或目标文件
+&About ActiveHost...	关于 ActiveHost
+Remove Signal '%s'	移除信号 '%s'
+Collapse Selected Comments	折叠所选注释
+Collapse Selected Definitions	折叠所选定义
+Toggle Selected Outlining	切换所选大纲
+Stop Selected Outlining	停止所选大纲
+Stop Hiding Current	停止隐藏当前
+Hide Selection	隐藏选定内容
+Selected Outlining	所选大纲
+Active Scr&ipt	活动脚本
+&Tool Bar	工具栏
+Tool &Box	工具箱
+&Event Bar	事件栏
+&Layout Bar	布局栏
+&Horizontal	水平
+&Vertical	垂直
+&Layout	布局
+&Across	横向
+&Image	图像
+&Text	文本
+Menu Item 1	菜单项 1
+Menu Item 2	菜单项 2
