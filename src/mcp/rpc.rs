@@ -10,7 +10,7 @@ static TOOL_LOCK: Mutex<()> = Mutex::new(());
 fn field_type(name: &str) -> &'static str {
     match name {
         "confirm" | "create_dirs" | "register" | "overwrite" => "boolean",
-        "timeout" | "start_line" | "end_line" | "max" | "max_files" | "lines" | "limit" => "integer",
+        "baud" | "duration_ms" | "timeout" | "start_line" | "end_line" | "max" | "max_files" | "lines" | "limit" => "integer",
         _ => "string",
     }
 }
@@ -23,6 +23,8 @@ fn required(name: &str) -> &'static [&'static str] {
         "keil_write" => &["file", "content"],
         "keil_edit" => &["file", "start_line", "end_line", "new_content"],
         "keil_scaffold" => &["name"],
+        "keil_project_init" => &["template", "destination", "project_file"],
+        "keil_serial_read" => &["port"],
         _ => &[],
     }
 }

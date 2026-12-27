@@ -27,7 +27,7 @@
 Keil5 Toolbox 处理 µVision 5 工程开发中的两项独立需求：
 
 1. **界面本地化** —— 将 `UV4.exe` 内的菜单、右键菜单、对话框与字符串表替换为中文，采用等长字节覆盖，不修改 PE 结构，可完整还原。
-2. **工具链自动化** —— 以 [Model Context Protocol](https://modelcontextprotocol.io/) 服务形式暴露 24 个工具，覆盖工程解析、源码写入、增量/全量编译、完整诊断回传、烧录、无头调试与静态复查，并输出 Flash/RAM 占用、模块依赖、链接映射与请求日志。项目路径仅由调用方在 `project` 参数中给出，服务端不读环境变量、不自动搜索；源码改动前写入 `.keil-mcp-backups`，可在需要时逐文件回退。
+2. **工具链自动化** —— 以 [Model Context Protocol](https://modelcontextprotocol.io/) 服务形式暴露 27 个工具，覆盖工程解析、源码写入、增量/全量编译、完整诊断回传、烧录、无头调试与静态复查，并输出 Flash/RAM 占用、模块依赖、链接映射与请求日志。项目路径仅由调用方在 `project` 参数中给出，服务端不读环境变量、不自动搜索；源码改动前写入 `.keil-mcp-backups`，可在需要时逐文件回退。
 
 程序为单文件 Rust 实现，无第三方 crate、无运行时依赖，不释放脚本或子进程解释器。
 
@@ -244,7 +244,7 @@ Keil5Toolbox.exe
 │   ├── patch.rs        等长覆盖、备份、还原、校验
 │   └── dict/           内嵌中英对照字典（编译期 include_str!）
 ├── MCP 服务
-│   ├── mcp.rs          JSON-RPC、uvprojx 解析、构建日志解析、24 个工具
+│   ├── mcp.rs          JSON-RPC、uvprojx 解析、构建日志解析、27 个工具
 │   ├── httpsrv.rs      std::net 手写 HTTP/1.1，POST /mcp
 │   ├── source_write.rs 整文件写入 / 行级替换 / 模块骨架 / uvprojx 登记
 │   ├── audit.rs        MCP 请求日志（mcp.log）与检索
@@ -288,6 +288,16 @@ MCP 层二次开发自 [ZMC1011/dsh-keil-mcp](https://github.com/ZMC1011/dsh-kei
 - 补充 armclang `error: #20:`、链接器 `L6218E` 等诊断格式
 - 修正上游对 `12 Warning(s)` 尾部空格的计数偏差
 - 新增 5 个分析类工具
+
+## 工作流 · WORKFLOW
+
+| 工具 | 说明 |
+| --- | --- |
+| `keil_project_init` | 把完整 Keil 模板复制到新目录，保留相对布局，返回新 `.uvprojx` 路径 |
+| `keil_serial_read` | 读取 Windows COM 原始字节（8N1），输出 Base64 或 UTF-8，单次最多 64 KiB |
+| `keil_pid_analyze` | 从单次阶跃 CSV（`time_s,setpoint,measurement`）计算超调、平均误差、终值误差与 2% 整定时间 |
+
+`keil_debug` 改为使用目标自身配置的 Debug Initialization File 启动会话；需要脚本输出时，由 INI 写日志文件，调用时用 `debug_log` 指定该路径（须为尚不存在的绝对路径），工具读取后原样返回。
 
 ## 许可
 

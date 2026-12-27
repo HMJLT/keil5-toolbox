@@ -6,6 +6,7 @@
 //!
 //! 用法：`Keil5Toolbox.exe mcp`，由 MCP 客户端以管道方式拉起（stdin/stdout 传 JSON-RPC）。
 
+use std::fs;
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -1010,6 +1011,7 @@ pub use flash::tool_flash;
 mod source_write;
 pub use source_write::{tool_edit, tool_scaffold, tool_write};
 mod audit;
+mod workflow;
 pub use audit::tool_requests;
 
 pub fn tool_open(a: &J) -> Result<String, String> {
@@ -1045,43 +1047,46 @@ pub fn tool_last_log(a: &J) -> Result<String, String> {
 pub fn tool_debug(a: &J) -> Result<String, String> {
     let proj = find_project(a)?;
     let uv4 = uv4_path()?;
-    let bp = {
-        let b = s_arg(a, "breakpoint");
-        if b.is_empty() { "main".to_string() } else { b }
-    };
-    let script = {
-        let s = s_arg(a, "ini_script");
-        if s.is_empty() {
-            format!(
-                "FUNC void Setup(void) {{\n  Break.Set {}\n  Go\n  printf(\"DEBUG-SESSION-COMPLETE\\n\")\n}}\nSetup()\n",
-                bp
-            )
-        } else {
-            s
-        }
-    };
-    let dir = proj.parent().unwrap_or(Path::new(".")).join(".keil-mcp-ini");
-    let _ = std::fs::create_dir_all(&dir);
-    let stamp = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis())
-        .unwrap_or(0);
-    let ini = dir.join(format!("dbg_{}.ini", stamp));
-    std::fs::write(&ini, &script).map_err(|e| e.to_string())?;
-    let mut args = vec!["-d".to_string(), proj.display().to_string(), "-j0".to_string()];
-    let tgt = s_arg(a, "target");
-    if !tgt.is_empty() {
-        args.push("-t".to_string());
-        args.push(tgt);
+    if !s_arg(a, "breakpoint").is_empty() || !s_arg(a, "ini_script").is_empty() {
+        return Err("µVision -d 使用目标的 Debug Initialization File。请先配置该文件，再调用本工具".into());
     }
-    let (code, extra, dt) = run_uv4(&uv4, &args, proj.parent().unwrap_or(Path::new(".")), i_arg(a, "timeout", 180));
-    Ok(format!(
-        "调试会话结束（退出码 {}，{:.1}s）\nini: {}\n{}",
-        code,
-        dt,
-        ini.display(),
-        extra.chars().take(2000).collect::<String>()
-    ))
+    let log = PathBuf::from(s_arg(a, "debug_log"));
+    let read_log = !log.as_os_str().is_empty();
+    if read_log {
+        if !log.is_absolute() || fs::symlink_metadata(&log).is_ok() {
+            return Err("debug_log 必须是尚不存在的绝对路径".into());
+        }
+        if !log.parent().is_some_and(Path::is_dir) {
+            return Err("debug_log 的父目录必须存在".into());
+        }
+    }
+    let mut args = vec!["-d".to_string(), proj.display().to_string(), "-j0".to_string()];
+    let target = s_arg(a, "target");
+    if !target.is_empty() {
+        args.push("-t".to_string());
+        args.push(target);
+    }
+    let (code, extra, elapsed) = run_uv4(
+        &uv4, &args, proj.parent().unwrap_or(Path::new(".")), i_arg(a, "timeout", 180),
+    );
+    if code != 0 {
+        return Err(format!("µVision 调试退出码 {code}（{elapsed:.1}s）\n{extra}"));
+    }
+    if read_log {
+        use std::io::Read;
+        let metadata = fs::symlink_metadata(&log).map_err(|e| format!("调试脚本未生成日志：{e}"))?;
+        if !metadata.is_file() || metadata.file_type().is_symlink() || metadata.len() > 65_536 {
+            return Err("调试日志必须是最多 64 KiB 的普通文件".into());
+        }
+        let mut data = Vec::new();
+        fs::File::open(&log).and_then(|file| file.take(65_537).read_to_end(&mut data))
+            .map_err(|e| format!("无法读取调试日志：{e}"))?;
+        if data.is_empty() || data.len() > 65_536 {
+            return Err("调试日志为空或超过 64 KiB".into());
+        }
+        return Ok(String::from_utf8_lossy(&data).into_owned());
+    }
+    Ok(format!("µVision 调试进程已退出（{elapsed:.1}s）。请查看项目预配置的调试日志确认脚本结果。\n{extra}"))
 }
 
 // ============================================================ 工具注册表
@@ -1096,6 +1101,26 @@ pub struct ToolDef {
 }
 
 pub const TOOLS: &[ToolDef] = &[
+    ToolDef {
+        name: "keil_project_init",
+        desc: "从完整 Keil 模板创建独立项目目录，保留相对布局，返回新 .uvprojx 路径",
+        props: &[("template", "模板根目录绝对路径"), ("destination", "不存在的新目录绝对路径"), ("project_file", "模板内 .uvprojx 相对路径")],
+        f: workflow::project_init,
+    },
+    ToolDef {
+        name: "keil_serial_read",
+        desc: "从 Windows COM 读取原始字节，返回 Base64 或 UTF-8，最多 64 KiB；8N1",
+        props: &[("port", "如 COM3"), ("baud", "波特率，默认 115200"), ("duration_ms", "采集时长，默认 1000，最大 15000"), ("format", "base64（默认）或 utf8")],
+        f: workflow::serial_read,
+    },
+    ToolDef {
+        name: "keil_pid_analyze",
+        desc: "分析通用控制回路的单次阶跃 CSV，返回超调、误差和观测整定时间",
+        props: &[("csv", "UTF-8 CSV 文本，表头 time_s,setpoint,measurement"), ("file", "同格式 CSV 文件绝对路径，与 csv 二选一")],
+        f: workflow::pid_analyze,
+    },
+
+
     ToolDef {
         name: "keil_doctor",
         desc: "检查 Keil 环境：UV4.exe 可执行文件、MCP 服务状态、配置路径（工程一律由调用参数给出）",
@@ -1240,12 +1265,13 @@ pub const TOOLS: &[ToolDef] = &[
     },
     ToolDef {
         name: "keil_debug",
-        desc: "用 UV4 -d + ini 脚本跑一次无头调试（断点/运行/打印）",
+        desc: "用 UV4 -d 启动目标预配置的调试会话",
         props: &[
             ("project", ".uvprojx"),
             ("target", "Target"),
-            ("breakpoint", "断点位置，默认 main"),
-            ("ini_script", "自定义 ini 脚本"),
+            ("breakpoint", "旧参数；请在目标的调试初始化文件中设置断点"),
+            ("ini_script", "旧参数；请在目标中设置调试初始化文件"),
+            ("debug_log", "INI 脚本预设的日志绝对路径，调用前须不存在"),
             ("timeout", "超时秒数"),
         ],
         f: tool_debug,

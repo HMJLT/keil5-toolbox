@@ -88,7 +88,7 @@ Install the compiler, device packs and probe drivers required by your project.
 
 Send JSON-RPC requests to `POST http://127.0.0.1:8787/mcp` with `Content-Type: application/json` and a content length. The server returns JSON responses and accepts notifications with HTTP 202. It has no SSE transport. `GET /` shows service status.
 
-### All 24 tools
+### All 27 tools
 
 | Task | Tools |
 | --- | --- |
@@ -99,6 +99,7 @@ Send JSON-RPC requests to `POST http://127.0.0.1:8787/mcp` with `Content-Type: a
 | Read and search sources | `keil_sread`, `keil_ssearch` |
 | Write sources | `keil_write`, `keil_edit`, `keil_scaffold` |
 | Audit MCP usage | `keil_requests` |
+| Project workflow | `keil_project_init`, `keil_serial_read`, `keil_pid_analyze` |
 | Static review | `keil_review` |
 | Launch µVision and operate a target | `keil_open`, `keil_debug`, `keil_flash` |
 
